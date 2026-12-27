@@ -35,7 +35,7 @@
 #define ENCODER_STEPS_PER_DETENT 4
 #define ENCODER_REVERSE 0
 
-#define DUENDER_VERSION "0.7.0-test.1"
+#define DUENDER_VERSION "0.7.0-test.2"
 
 // Responsiveness tuning
 #define MOONRAKER_POLL_INTERVAL_MS 5000

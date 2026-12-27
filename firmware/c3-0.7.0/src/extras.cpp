@@ -24,7 +24,7 @@ String encodePath(const String& path) {
 }
 bool readJson(const MoonrakerEndpoint& ep,const String& path,JsonDocument& doc,size_t maxBytes,char* error=nullptr,size_t errorLen=0) {
   auto err=[&](const char* msg){if(error&&errorLen)snprintf(error,errorLen,"%s",msg);};
-  if (!Network.isWifiConnected() || Network.isPortalActive() || ep.host=="0.0.0.0"){err("WiFi/portal unavailable");return false;}
+  if (!Network.isWifiConnected() || Network.isWifiBusy() || ep.host=="0.0.0.0"){err("WiFi/portal unavailable");return false;}
   HTTPClient http;
   http.setConnectTimeout(MOONRAKER_CONNECT_TIMEOUT_MS);
   http.setTimeout(MOONRAKER_HTTP_TIMEOUT_MS);
@@ -147,7 +147,7 @@ void KeystonesExtras::fetchMetadata(const MoonrakerEndpoint& ep,const Request& r
   out.ok=true;
 }
 void KeystonesExtras::service(const MoonrakerEndpoint& ep,bool fresh) {
-  if(!mutex||!Network.isWifiConnected()||Network.isPortalActive())return;
+  if(!mutex||!Network.isWifiConnected()||Network.isWifiBusy())return;
   Request req;
   bool discover=false;
   if(xSemaphoreTake(mutex,portMAX_DELAY)==pdTRUE){

@@ -2,6 +2,7 @@
 #include "config.h"
 #include <WiFi.h>
 #include <WiFiClient.h>
+#include <esp_wifi.h>
 #include <HTTPClient.h>
 #include <Preferences.h>
 #include <WiFiManager.h>
@@ -98,7 +99,11 @@ void NetworkManagerDuender::wifiTaskLoop() {
       }
       ESP.restart();
     }
-    if (portalRequested.exchange(false)) {
+    if (wifiJoinRequested.load()) {
+      wifiJoinRunning.store(true);wifiJoinRequested.store(false);runWifiConnect();wifiJoinRunning.store(false);lastTry=millis();
+    } else if (wifiScanRequested.load()) {
+      wifiScanRunning.store(true);wifiScanRequested.store(false);runWifiScan();wifiScanRunning.store(false);lastTry=millis();
+    } else if (portalRequested.exchange(false)) {
       runPortal();
       lastTry = millis();
     } else if (WiFi.status() != WL_CONNECTED && millis() - lastTry >= 8000) {
@@ -316,7 +321,7 @@ bool NetworkManagerDuender::startQuickScan() { return startScan(true); }
 bool NetworkManagerDuender::startFullScan() { return startScan(false); }
 
 bool NetworkManagerDuender::startScan(bool quick) {
-  if (!scanTaskHandle || !isWifiConnected() || isPortalActive()) return false;
+  if (!scanTaskHandle || !isWifiConnected() || isWifiBusy()) return false;
   bool expected = false;
   // Cancellation does not release ownership until the worker has stopped.
   if (!scanRunning.compare_exchange_strong(expected, true)) return false;
@@ -474,7 +479,7 @@ bool NetworkManagerDuender::autoScanMoonraker() {
 }
 
 bool NetworkManagerDuender::startConfigPortal() {
-  if (!wifiTaskHandle || portalActive.load() || portalRequested.load()) return false;
+  if (!wifiTaskHandle || isWifiBusy() || portalRequested.load()) return false;
   portalRequested.store(true);
   return true;
 }
@@ -490,4 +495,88 @@ void NetworkManagerDuender::setSplash(uint8_t style) {
   if (style > 5) return;
   splash.store(style);
   saveSettings();
+}
+
+bool NetworkManagerDuender::requestWifiScan(){
+  if(!wifiTaskHandle||isWifiBusy()||portalRequested.load())return false;
+  if(xSemaphoreTake(dataMutex,portMAX_DELAY)!=pdTRUE)return false;
+  wifiList=WifiScanList{};
+  wifiScanRequested.store(true);xSemaphoreGive(dataMutex);return true;
+}
+bool NetworkManagerDuender::copyWifiScan(WifiScanList& out){
+  if(!dataMutex||wifiScanBusy()||xSemaphoreTake(dataMutex,0)!=pdTRUE)return false;
+  out=wifiList;xSemaphoreGive(dataMutex);return true;
+}
+void NetworkManagerDuender::runWifiScan(){
+  cancelPrinterScan();
+  WifiScanList next{};
+  int16_t n=WiFi.scanNetworks(false,false,false,150);
+  next.ok=n>=0;
+  if(n>0){
+    for(int i=0;i<n&&i<255;i++){
+      String ssid=WiFi.SSID((uint8_t)i);if(!ssid.length()||ssid.length()>32)continue;
+      WifiAP ap{};ssid.toCharArray(ap.ssid,sizeof(ap.ssid));ap.rssi=WiFi.RSSI(i);
+      ap.auth=WiFi.encryptionType(i);ap.channel=WiFi.channel(i);
+      int match=-1;
+      for(int j=0;j<next.count;j++)if(!strcmp(next.aps[j].ssid,ap.ssid)&&next.aps[j].auth==ap.auth){match=j;break;}
+      if(match>=0){if(ap.rssi>next.aps[match].rssi)next.aps[match]=ap;continue;}
+      if(next.count<KS_MAX_APS)next.aps[next.count++]=ap;
+      else{
+        next.truncated=true;int weak=0;
+        for(int j=1;j<next.count;j++)if(next.aps[j].rssi<next.aps[weak].rssi)weak=j;
+        if(ap.rssi>next.aps[weak].rssi)next.aps[weak]=ap;
+      }
+    }
+    for(int i=1;i<next.count;i++){WifiAP ap=next.aps[i];int j=i-1;while(j>=0&&next.aps[j].rssi<ap.rssi){next.aps[j+1]=next.aps[j];j--;}next.aps[j+1]=ap;}
+  }
+  WiFi.scanDelete();
+  if(xSemaphoreTake(dataMutex,portMAX_DELAY)==pdTRUE){wifiList=next;xSemaphoreGive(dataMutex);}
+}
+bool NetworkManagerDuender::requestWifiConnect(const String& ssid,const char* pass){
+  if(!wifiTaskHandle||isWifiBusy()||portalRequested.load()||!ssid.length()||ssid.length()>32||!pass||strlen(pass)>64)return false;
+  if(xSemaphoreTake(dataMutex,portMAX_DELAY)!=pdTRUE)return false;
+  ssid.toCharArray(wifiJoinSSID,sizeof(wifiJoinSSID));
+  snprintf(wifiJoinPass,sizeof(wifiJoinPass),"%s",pass);
+  ++endpointRevision; // invalidate queued printer work before Wi-Fi changes
+  wifiJoinResult.store(0);wifiJoinRequested.store(true);
+  xSemaphoreGive(dataMutex);return true;
+}
+static void clearSecret(void* p,size_t n){volatile uint8_t* v=(volatile uint8_t*)p;while(n--)*v++=0;}
+void NetworkManagerDuender::runWifiConnect(){
+  cancelPrinterScan();
+  char ssid[33]{},pass[65]{};
+  if(xSemaphoreTake(dataMutex,portMAX_DELAY)==pdTRUE){
+    memcpy(ssid,wifiJoinSSID,sizeof(ssid));memcpy(pass,wifiJoinPass,sizeof(pass));
+    clearSecret(wifiJoinPass,sizeof(wifiJoinPass));xSemaphoreGive(dataMutex);
+  }
+  wifi_config_t oldConfig{},newConfig{};
+  bool saved=esp_wifi_get_config(WIFI_IF_STA,&oldConfig)==ESP_OK;
+  bool ok=false;
+  if(saved&&ssid[0]){
+    WiFi.setAutoReconnect(false);
+    if(esp_wifi_set_storage(WIFI_STORAGE_RAM)==ESP_OK){
+      WiFi.disconnect(false,false);
+      vTaskDelay(pdMS_TO_TICKS(100));
+      WiFi.begin(ssid,pass[0]?pass:nullptr);
+      uint32_t started=millis();
+      while(millis()-started<20000){
+        if(WiFi.status()==WL_CONNECTED&&WiFi.SSID()==ssid&&WiFi.localIP()!=IPAddress(0,0,0,0)){ok=true;break;}
+        vTaskDelay(pdMS_TO_TICKS(100));
+      }
+      if(ok){
+        ok=esp_wifi_get_config(WIFI_IF_STA,&newConfig)==ESP_OK&&
+           esp_wifi_set_storage(WIFI_STORAGE_FLASH)==ESP_OK&&
+           esp_wifi_set_config(WIFI_IF_STA,&newConfig)==ESP_OK;
+      }
+      if(!ok){
+        WiFi.disconnect(false,false);
+        esp_wifi_set_storage(WIFI_STORAGE_FLASH);
+        esp_wifi_set_config(WIFI_IF_STA,&oldConfig);
+        WiFi.begin();
+      }
+    }
+    WiFi.setAutoReconnect(true);
+  }
+  clearSecret(pass,sizeof(pass));clearSecret(&oldConfig,sizeof(oldConfig));clearSecret(&newConfig,sizeof(newConfig));
+  wifiJoinResult.store(ok?1:-1);
 }

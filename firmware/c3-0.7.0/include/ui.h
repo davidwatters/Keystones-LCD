@@ -25,7 +25,7 @@ private:
   PrinterState* ps = nullptr;
 
   enum MenuId : uint8_t { MENU_MAIN, MENU_PRINT, MENU_MOTION, MENU_TEMPS, MENU_MACROS, MENU_FILES, MENU_SYSTEM, MENU_CONTROLS, MENU_SETTINGS, MENU_NETWORK, MENU_QUICK, MENU_TUNE };
-   enum PageId : uint8_t { PAGE_MENU, PAGE_STATUS, PAGE_PRINT_STATUS, PAGE_MOTION, PAGE_TEMPS, PAGE_SYSTEM, PAGE_ABOUT, PAGE_IP_EDIT, PAGE_PRINTER_SCAN, PAGE_PRINTER_SELECT, PAGE_TEXT_EDIT, PAGE_SPLASH_SELECT, PAGE_MACROS, PAGE_MACRO_ACTION, PAGE_FAVORITES, PAGE_FILES, PAGE_FILE_META, PAGE_CONFIRM, PAGE_TUNE, PAGE_PROFILES };
+   enum PageId : uint8_t { PAGE_MENU, PAGE_STATUS, PAGE_PRINT_STATUS, PAGE_MOTION, PAGE_TEMPS, PAGE_SYSTEM, PAGE_ABOUT, PAGE_IP_EDIT, PAGE_PRINTER_SCAN, PAGE_PRINTER_SELECT, PAGE_TEXT_EDIT, PAGE_SPLASH_SELECT, PAGE_MACROS, PAGE_MACRO_ACTION, PAGE_FAVORITES, PAGE_FILES, PAGE_FILE_META, PAGE_CONFIRM, PAGE_TUNE, PAGE_PROFILES, PAGE_WIFI_SCAN, PAGE_WIFI_PASS, PAGE_WIFI_PASS_ACTION, PAGE_WIFI_CONNECT, PAGE_WIFI_STATUS };
 
   PageId page = PAGE_STATUS;
   MenuId menu = MENU_MAIN;
@@ -91,6 +91,22 @@ private:
   void drawConfirm();
   void drawTuneValue();
   void drawProfiles();
+  WifiScanList wifiResults;
+  bool wifiListLoaded=false;
+  String wifiSelectedSSID;
+  char wifiPassword[65]{};
+  uint8_t wifiPasswordLen=0,wifiGroup=0,wifiChar=0,wifiAuth=0;
+  int wifiAction=2;
+  void openWifiScan();
+  void drawWifiNetworks();
+  void drawWifiPassword();
+  void drawWifiActions();
+  void drawWifiConnect();
+  void drawWifiStatus();
+  void clearWifiPassword();
+  const char* wifiCharset() const;
+  void chooseWifi();
+
   void flushDisplay();
   void drawHeader(const char* title);
   void drawFooter(const char* hint = nullptr);

@@ -9,7 +9,7 @@
 DuenderUI UI;
 
 static const char* MAIN_ITEMS[] = {"Status","Quick Actions","Favorites","Files","Macros","Printers","Print","Motion","Temperatures","System","Settings"};
-static const char* QUICK_OFFLINE[]={"Status","Connection","Printers","Settings","All menus"};
+static const char* QUICK_OFFLINE[]={"Status","Connection","WiFi Networks","Printers","Settings","All menus"};
 static const char* QUICK_IDLE[]={"Files","Favorites","Macros","Preheat PLA","Cooldown","Home All","Printers","All menus"};
 static const char* QUICK_ACTIVE[]={"Status","Print Status","Favorites","All menus"};
 static const char* QUICK_PRINT[]={"Pause","Live Tune","Print Status","Cancel","Favorites","All menus"};
@@ -25,7 +25,7 @@ static const char* SYSTEM_ITEMS[] = {"Connection","Restart Klipper","Restart Fir
 static const char* CONTROL_ITEMS[] = {"Home All", "Pause", "Resume", "Cancel", "Cooldown", "Preheat PLA", "Back"};
 static const char* SPLASH_NAMES[] = {"Keystones", "Duender", "Creality", "Voron", "Anycubic", "Generic"};
 static const char* SETTING_ITEMS[] = {"Network","Device Name","Splash Screen","Buzzer On/Off","Beeper Test","About","Back"};
-static const char* NETWORK_ITEMS[] = {"Saved Printers","Quick Scan","Full Scan","Moonraker IP","WiFi Portal","Reset WiFi","Back"};
+static const char* NETWORK_ITEMS[] = {"WiFi Status","WiFi Networks","Saved Printers","Quick Scan","Full Scan","Moonraker IP","WiFi Portal","Reset WiFi","Back"};
 
 void DuenderUI::begin(U8G2_ST7920_128X64_F_SW_SPI* display, PrinterState* state) {
   u = display;
@@ -77,12 +77,21 @@ void DuenderUI::update() {
     case PAGE_CONFIRM: drawConfirm(); break;
     case PAGE_TUNE: drawTuneValue(); break;
     case PAGE_PROFILES: drawProfiles(); break;
+    case PAGE_WIFI_SCAN:drawWifiNetworks();break;
+    case PAGE_WIFI_PASS:drawWifiPassword();break;
+    case PAGE_WIFI_PASS_ACTION:drawWifiActions();break;
+    case PAGE_WIFI_CONNECT:drawWifiConnect();break;
+    case PAGE_WIFI_STATUS:drawWifiStatus();break;
   }
 }
 
 void DuenderUI::handleEncoder(int delta) {
   if (delta == 0) return;
   lastInput = millis();
+  if(page==PAGE_WIFI_SCAN){navigateExtra(delta,(wifiListLoaded?wifiResults.count:0)+1);return;}
+  if(page==PAGE_WIFI_PASS){const int n=strlen(wifiCharset());wifiChar=(wifiChar+delta+n)%n;return;}
+  if(page==PAGE_WIFI_PASS_ACTION){wifiAction=(wifiAction+delta+4)%4;return;}
+  if(page==PAGE_WIFI_CONNECT||page==PAGE_WIFI_STATUS)return;
   if(page==PAGE_CONFIRM){confirmYes=delta>0?true:false;return;}
   if(page==PAGE_TUNE){tuneValue=constrain(tuneValue+delta*tuneStep,tuneMin,tuneMax);return;}
   if(page==PAGE_MACROS || page==PAGE_FAVORITES){navigateExtra(delta,(page==PAGE_MACROS?catalog.count:Local.favorites.count)+1);return;}
@@ -141,6 +150,33 @@ void DuenderUI::handleEncoder(int delta) {
 void DuenderUI::handleButton(ButtonEvent ev) {
   if(ev==BTN_NONE)return;
   lastInput=millis();
+  if(page==PAGE_WIFI_STATUS){if(ev==BTN_SHORT||ev==BTN_LONG)page=PAGE_MENU;return;}
+  if(page==PAGE_WIFI_SCAN){
+    if(ev==BTN_LONG){page=PAGE_MENU;return;}
+    if(ev==BTN_SHORT){if(extraSelected==0)openWifiScan();else chooseWifi();}return;
+  }
+  if(page==PAGE_WIFI_PASS){
+    if(ev==BTN_SHORT&&wifiPasswordLen<64){wifiPassword[wifiPasswordLen++]=wifiCharset()[wifiChar];wifiPassword[wifiPasswordLen]=0;}
+    else if(ev==BTN_DOUBLE){wifiGroup=(wifiGroup+1)%4;wifiChar=0;}
+    else if(ev==BTN_LONG){wifiAction=2;page=PAGE_WIFI_PASS_ACTION;}
+    return;
+  }
+  if(page==PAGE_WIFI_PASS_ACTION){
+    if(ev==BTN_LONG){page=PAGE_WIFI_PASS;return;}
+    if(ev==BTN_SHORT){
+      if(wifiAction==0){
+        bool valid=wifiAuth==WIFI_AUTH_OPEN?wifiPasswordLen==0:(wifiPasswordLen>=8&&wifiPasswordLen<=63);
+        if(wifiPasswordLen==64){valid=true;for(int i=0;i<64;i++)if(!isxdigit((unsigned char)wifiPassword[i]))valid=false;}
+        if(!valid){setNotice("Invalid pass length");return;}
+        requestConfirmation("Join WiFi?","",4,0);
+      }else if(wifiAction==1){if(wifiPasswordLen)wifiPassword[--wifiPasswordLen]=0;page=PAGE_WIFI_PASS;}
+      else if(wifiAction==2)page=PAGE_WIFI_PASS;
+      else{clearWifiPassword();page=PAGE_WIFI_SCAN;}
+    }return;
+  }
+  if(page==PAGE_WIFI_CONNECT){
+    if(ev==BTN_SHORT||ev==BTN_LONG){if(!Network.wifiConnectBusy()){page=PAGE_MENU;setNotice(Network.wifiConnectResult()==1?"Connected":"Previous restored");}}return;
+  }
   if(page==PAGE_CONFIRM){
     if(ev==BTN_SHORT){if(confirmYes)runConfirmation();else page=confirmReturn;}
     else if(ev==BTN_LONG)page=confirmReturn;return;
@@ -315,6 +351,8 @@ void DuenderUI::selectCurrent() {
   if(item=="Connection"||item=="System Status"){page=PAGE_SYSTEM;return;}
   if(item=="About"){page=PAGE_ABOUT;return;}
   if(item=="Network"){enterMenu(MENU_NETWORK);return;}
+  if(item=="WiFi Networks"){openWifiScan();return;}
+  if(item=="WiFi Status"){page=PAGE_WIFI_STATUS;return;}
   if(item=="Quick Scan"){startPrinterScanPage(true);return;}
   if(item=="Full Scan"){startPrinterScanPage(false);return;}
   if(item=="Moonraker IP"){loadIpEditor();page=PAGE_IP_EDIT;return;}
@@ -774,7 +812,7 @@ void DuenderUI::flushDisplay() {
 }
 
 bool DuenderUI::live() const {
-  return ps && ps->wifiOk && ps->moonrakerOk && !ps->stale && !Network.isPortalActive() &&
+  return ps && ps->wifiOk && ps->moonrakerOk && !ps->stale && !Network.isWifiBusy() &&
          millis()-ps->lastUpdate<=MOONRAKER_STALE_GRACE_MS;
 }
 uint8_t DuenderUI::phase() const {
@@ -894,7 +932,7 @@ void DuenderUI::requestConfirmation(const String& title,const String& command,ui
 }
 void DuenderUI::drawConfirm(){
   u->clearBuffer();drawHeader("CONFIRM");u->setFont(u8g2_font_6x12_tr);u->drawStr(1,24,clip(confirmTitle,21).c_str());u->setFont(u8g2_font_5x7_tr);
-  String detail=confirmKind==2?confirmCommand.substring(confirmCommand.lastIndexOf('/')+1):Network.getMoonrakerHost()+":"+String(Network.getMoonrakerPort());
+  String detail=confirmKind==4?wifiSelectedSSID:confirmKind==2?confirmCommand.substring(confirmCommand.lastIndexOf('/')+1):Network.getMoonrakerHost()+":"+String(Network.getMoonrakerPort());
   u->drawStr(1,34,clip(detail,25).c_str());u->setFont(u8g2_font_6x12_tr);
   u->drawBox(confirmYes?69:8,38,51,14);u->setDrawColor(confirmYes?1:0);u->drawStr(22,49,"NO");u->setDrawColor(confirmYes?0:1);u->drawStr(82,49,"YES");u->setDrawColor(1);
   drawFooter("Turn to Yes, press");flushDisplay();
@@ -903,6 +941,12 @@ void DuenderUI::runConfirmation(){
   page=confirmReturn;
   if(confirmRevision!=Network.getEndpoint().revision){setNotice("Printer changed");return;}
   if(confirmKind==3){Network.resetWiFiAndSettings();setNotice("Reset requested");return;}
+  if(confirmKind==4){
+    if(ps->state=="printing"||ps->state=="paused"||ps->activityState.equalsIgnoreCase("Printing")){clearWifiPassword();page=PAGE_WIFI_SCAN;setNotice("Wait for idle");return;}
+    bool ok=Network.requestWifiConnect(wifiSelectedSSID,wifiPassword);clearWifiPassword();
+    if(ok)page=PAGE_WIFI_CONNECT;else{page=PAGE_WIFI_SCAN;setNotice("WiFi busy");}
+    return;
+  }
   if(!live()||(confirmGuard==1&&phase()!=1)||(confirmGuard==2&&phase()!=3&&phase()!=4)){setNotice("Printer state changed");return;}
   bool ok=confirmKind==2?Moonraker.startFile(confirmCommand):Moonraker.sendGcode(confirmCommand,confirmGuard);
   setNotice(ok?"Queued":"Not sent");
@@ -912,4 +956,60 @@ void DuenderUI::runConfirmation(){
 void DuenderUI::debugState() const{
   Serial.printf("UI page=%d menu=%d selected=%d extra=%d catalog=%d macros=%u files=%u profiles=%u favorites=%u\n",
     (int)page,(int)menu,selected,extraSelected,catalogLoaded,catalog.count,fileLoaded?directory.count:0,Local.profileCount,Local.favorites.count);
+}
+
+void DuenderUI::clearWifiPassword(){
+  volatile char* q=wifiPassword;for(size_t i=0;i<sizeof(wifiPassword);i++)q[i]=0;
+  wifiPasswordLen=0;wifiGroup=wifiChar=0;
+}
+const char* DuenderUI::wifiCharset() const {
+  static const char* groups[]={"abcdefghijklmnopqrstuvwxyz","ABCDEFGHIJKLMNOPQRSTUVWXYZ","0123456789"," !\"#$%&'()*+,-./:;<=>?@[\\]^_\x60{|}~"};
+  return groups[wifiGroup<4?wifiGroup:0];
+}
+void DuenderUI::openWifiScan(){
+  if(ps->state=="printing"||ps->state=="paused"||ps->activityState.equalsIgnoreCase("Printing")){setNotice("Wait for idle");return;}
+  if(!Network.requestWifiScan()){setNotice("WiFi busy");return;}
+  wifiListLoaded=false;extraSelected=extraTop=0;clearWifiPassword();page=PAGE_WIFI_SCAN;
+}
+void DuenderUI::drawWifiNetworks(){
+  if(!wifiListLoaded&&Network.copyWifiScan(wifiResults)){wifiListLoaded=true;extraSelected=extraTop=0;}
+  int n=wifiListLoaded&&wifiResults.ok?wifiResults.count:0;String rows[3];String connected=WiFi.SSID();
+  for(int i=0;i<3&&extraTop+i<=n;i++){
+    int idx=extraTop+i;if(idx==0)rows[i]=wifiListLoaded?"Scan again":"Scanning...";
+    else{auto& ap=wifiResults.aps[idx-1];rows[i]=String(connected==ap.ssid?"*":"")+String(ap.rssi)+" "+ap.ssid;}
+  }
+  const char* footer=!wifiListLoaded?"Scanning 2.4GHz":!wifiResults.ok?"Scan failed - retry":wifiResults.truncated?"Strongest networks":"RSSI + SSID; * current";
+  renderRows("WIFI",rows,n+1,extraSelected,extraTop,footer);
+}
+void DuenderUI::chooseWifi(){
+  if(!wifiListLoaded||!wifiResults.ok||extraSelected<1||extraSelected>wifiResults.count)return;
+  auto& ap=wifiResults.aps[extraSelected-1];wifiAuth=ap.auth;wifiSelectedSSID=ap.ssid;
+  if(wifiSelectedSSID==WiFi.SSID()&&WiFi.status()==WL_CONNECTED){setNotice("Already connected");return;}
+  if(wifiAuth!=WIFI_AUTH_OPEN&&wifiAuth!=WIFI_AUTH_WPA_PSK&&wifiAuth!=WIFI_AUTH_WPA2_PSK&&wifiAuth!=WIFI_AUTH_WPA_WPA2_PSK&&wifiAuth!=WIFI_AUTH_WPA3_PSK&&wifiAuth!=WIFI_AUTH_WPA2_WPA3_PSK){setNotice("Unsupported auth");return;}
+  clearWifiPassword();wifiAction=2;
+  if(wifiAuth==WIFI_AUTH_OPEN)requestConfirmation("Join OPEN WiFi?","",4,0);else page=PAGE_WIFI_PASS;
+}
+void DuenderUI::drawWifiPassword(){
+  u->clearBuffer();drawHeader("WI-FI PASS");u->setFont(u8g2_font_5x7_tr);u->drawStr(1,21,clip(wifiSelectedSSID,25).c_str());
+  char mask[19];uint8_t n=min((uint8_t)16,wifiPasswordLen);memset(mask,'*',n);mask[n]=0;
+  char b[32];snprintf(b,sizeof(b),"%u chars %s",wifiPasswordLen,mask);u->drawStr(1,31,clip(b,25).c_str());
+  const char* group[]={"abc","ABC","123","SYM"};snprintf(b,sizeof(b),"%s  [%c]",group[wifiGroup],wifiCharset()[wifiChar]);u->setFont(u8g2_font_7x14B_tr);u->drawStr((128-u->getStrWidth(b))/2,48,b);
+  drawFooter("Click:add 2x:group Hold");flushDisplay();
+}
+void DuenderUI::drawWifiActions(){
+  const String all[]={"Join WiFi","Delete last","Keep editing","Cancel"};int top=wifiAction>2?1:0;String rows[3];for(int i=0;i<3&&top+i<4;i++)rows[i]=all[top+i];
+  renderRows("PASSWORD",rows,4,wifiAction,top,"Hold=edit");
+}
+void DuenderUI::drawWifiConnect(){
+  u->clearBuffer();drawHeader("WIFI");u->setFont(u8g2_font_6x12_tr);u->drawStr(1,23,clip(wifiSelectedSSID,21).c_str());
+  if(Network.wifiConnectBusy()){u->drawStr(1,37,"Connecting...");u->setFont(u8g2_font_5x7_tr);u->drawStr(1,47,"Trying without saving");}
+  else if(Network.wifiConnectResult()==1){u->drawStr(1,37,"Connected + saved");u->setFont(u8g2_font_5x7_tr);u->drawStr(1,47,Network.localIP().c_str());}
+  else{u->drawStr(1,37,"Join failed");u->setFont(u8g2_font_5x7_tr);u->drawStr(1,47,"Restored old settings");}
+  drawFooter(Network.wifiConnectBusy()?"Please wait":"Press=back");flushDisplay();
+}
+void DuenderUI::drawWifiStatus(){
+  u->clearBuffer();drawHeader("WIFI INFO");u->setFont(u8g2_font_5x7_tr);
+  String ssid=WiFi.SSID();u->drawStr(1,22,clip(ssid.length()?ssid:"Not connected",25).c_str());
+  char b[32];snprintf(b,sizeof(b),"RSSI %lddBm Ch%ld",(long)WiFi.RSSI(),(long)WiFi.channel());u->drawStr(1,34,b);
+  u->drawStr(1,46,Network.localIP().c_str());drawFooter("Press=back");flushDisplay();
 }

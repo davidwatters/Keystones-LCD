@@ -12,6 +12,10 @@ struct MoonrakerEndpoint {
   uint32_t revision;
 };
 
+constexpr uint8_t KS_MAX_APS=20;
+struct WifiAP {char ssid[33]{};int32_t rssi=0;uint8_t auth=0;uint8_t channel=0;};
+struct WifiScanList {uint8_t count=0;bool ok=false,truncated=false;WifiAP aps[KS_MAX_APS]{};};
+
 struct FoundPrinter {
   String name;
   String host;
@@ -63,6 +67,14 @@ public:
   bool isPortalActive() const { return portalActive.load(); }
   void cancelConfigPortal() { portalCancel.store(true); }
   void resetWiFiAndSettings();
+  bool requestWifiScan();
+  bool copyWifiScan(WifiScanList& out);
+  bool wifiScanBusy()const {return wifiScanRequested.load()||wifiScanRunning.load();}
+  bool requestWifiConnect(const String& ssid,const char* pass);
+  bool wifiConnectBusy()const {return wifiJoinRequested.load()||wifiJoinRunning.load();}
+  int wifiConnectResult()const {return wifiJoinResult.load();}
+  bool isWifiBusy()const{return isPortalActive()||wifiScanBusy()||wifiConnectBusy();}
+
 
 private:
   String moonHost = DEFAULT_MOONRAKER_HOST;
@@ -90,6 +102,12 @@ private:
   std::atomic<bool> resetRequested{false};
   std::atomic<bool> scanRunning{false};
   SemaphoreHandle_t settingsMutex = nullptr;
+  std::atomic<bool> wifiScanRequested{false},wifiScanRunning{false},wifiJoinRequested{false},wifiJoinRunning{false};
+  std::atomic<int> wifiJoinResult{0};
+  WifiScanList wifiList;
+  char wifiJoinSSID[33]{},wifiJoinPass[65]{};
+  void runWifiScan();
+  void runWifiConnect();
   static void wifiTaskEntry(void* arg);
   void wifiTaskLoop();
   void runPortal();

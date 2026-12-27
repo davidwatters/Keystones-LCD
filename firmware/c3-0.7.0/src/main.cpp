@@ -37,6 +37,7 @@ static void diagnostic(bool verbose = false) {
     const auto endpoint = Network.getEndpoint();
     Serial.printf("MR=%d stale=%d state=%s endpoint=%s:%u error=%s\n", Printer.moonrakerOk, Printer.stale, Printer.state.c_str(), endpoint.host.c_str(), endpoint.port, Printer.error.c_str());
     Serial.printf("RSSI=%ld dBm IP=%s frames=%lu\n", (long)WiFi.RSSI(), Network.localIP().c_str(), (unsigned long)UI.frameCount());
+    Serial.printf("SSID=%s channel=%ld BSSID=%s\n", WiFi.SSID().c_str(),(long)WiFi.channel(),WiFi.BSSIDstr().c_str());
     UI.debugState();
   }
 }
@@ -72,8 +73,9 @@ void handleSerialCommand(String cmd) {
   upper.toUpperCase();
 
   if (upper == "HELP") {
-    Serial.println("Commands: HELP DIAG BROWSE_TEST NEXT QUICKSCAN FULLSCAN LIST PORTAL RESETWIFI NAME <text> HOME PAUSE RESUME CANCEL COOL PLA BELT MESH REPRINT BEEPON BEEPOFF GCODE <cmd>");
-  } else if(upper=="BROWSE_TEST"){
+    Serial.println("Commands: HELP DIAG WIFI_SCAN BROWSE_TEST NEXT QUICKSCAN FULLSCAN LIST PORTAL RESETWIFI NAME <text> HOME PAUSE RESUME CANCEL COOL PLA BELT MESH REPRINT BEEPON BEEPOFF GCODE <cmd>");
+  } else if(upper=="WIFI_SCAN"){Serial.println(Network.requestWifiScan()?"WiFi scan requested":"WiFi busy");}
+  else if(upper=="BROWSE_TEST"){
     testRevision=Network.getEndpoint().revision;testStarted=millis();testMetadataId=0;
     testDirectoryId=Extras.requestDirectory(testRevision,"");Serial.println("BROWSE_TEST requested");
   } else if (upper == "DIAG") diagnostic(true);
@@ -158,6 +160,9 @@ void loop() {
   if (result.length()) { Serial.println(result); UI.showCommandResult(result); }
 
   processSerial();
+  static bool wifiWasScanning=false;
+  if(Network.wifiScanBusy())wifiWasScanning=true;
+  else if(wifiWasScanning){static WifiScanList w;if(Network.copyWifiScan(w)){Serial.printf("WIFI_SCAN ok=%d count=%u truncated=%d\n",w.ok,w.count,w.truncated);wifiWasScanning=false;}}
   if(testDirectoryId&&Extras.copyDirectory(testRevision,testDirectoryId,testDirectory)){
     int files=0,dirs=0;String first;
     for(int i=0;i<testDirectory.count;i++) if(testDirectory.entries[i].directory)dirs++;else{files++;if(!first.length())first=testDirectory.entries[i].name;}

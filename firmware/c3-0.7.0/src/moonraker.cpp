@@ -83,7 +83,7 @@ bool MoonrakerClient::poll() {
 }
 
 bool MoonrakerClient::sendGcode(const String& script,uint8_t guard) {
-  if (!taskHandle || !commandQueue || !ps || !script.length() || script.length() >= 384 || !Network.isWifiConnected() || Network.isPortalActive()) return false;
+  if (!taskHandle || !commandQueue || !ps || !script.length() || script.length() >= 384 || !Network.isWifiConnected() || Network.isWifiBusy()) return false;
   const auto e = Network.getEndpoint();
   if (!ps->moonrakerOk || ps->stale || ps->endpointRevision != e.revision ||
       millis() - ps->lastUpdate > MOONRAKER_STALE_GRACE_MS) return false;
@@ -99,7 +99,7 @@ bool MoonrakerClient::sendGcode(const String& script,uint8_t guard) {
 
 bool MoonrakerClient::startFile(const String& filename) {
   if(!taskHandle || !commandQueue || !ps || !filename.length() || filename.length()>240 ||
-     !Network.isWifiConnected() || Network.isPortalActive() || !ps->moonrakerOk || ps->stale) return false;
+     !Network.isWifiConnected() || Network.isWifiBusy() || !ps->moonrakerOk || ps->stale) return false;
   const auto e=Network.getEndpoint();
   if(ps->endpointRevision!=e.revision || millis()-ps->lastUpdate>MOONRAKER_STALE_GRACE_MS) return false;
   NetworkCommand cmd{};cmd.type=3;cmd.guard=1;cmd.revision=e.revision;cmd.queuedAt=millis();
@@ -117,7 +117,7 @@ bool MoonrakerClient::postStartFile(const String& filename,const String& host,ui
 }
 
 bool MoonrakerClient::emergencyStop() {
-  if (!taskHandle || !commandQueue || !Network.isWifiConnected() || Network.isPortalActive()) return false;
+  if (!taskHandle || !commandQueue || !Network.isWifiConnected() || Network.isWifiBusy()) return false;
   const auto e = Network.getEndpoint();
   if (e.host == "0.0.0.0") return false;
   NetworkCommand cmd{};
@@ -144,7 +144,7 @@ bool MoonrakerClient::fetchSnapshot(PrinterState& out, const String& host, uint1
   // This runs in a background FreeRTOS task, so a failed connection cannot stall the UI.
   http.setConnectTimeout(MOONRAKER_CONNECT_TIMEOUT_MS);
   http.setTimeout(MOONRAKER_HTTP_TIMEOUT_MS);
-  if (host == "0.0.0.0" || Network.isPortalActive() || !http.begin(url)) { out.state = "offline"; out.error = "No printer"; return false; }
+  if (host == "0.0.0.0" || Network.isWifiBusy() || !http.begin(url)) { out.state = "offline"; out.error = "No printer"; return false; }
   int code = http.GET();
 
   if (code != 200) {
@@ -201,7 +201,7 @@ bool MoonrakerClient::fetchSnapshot(PrinterState& out, const String& host, uint1
 }
 
 bool MoonrakerClient::postGcode(const String& script, const String& host, uint16_t port) {
-  if (WiFi.status() != WL_CONNECTED || Network.isPortalActive()) return false;
+  if (WiFi.status() != WL_CONNECTED || Network.isWifiBusy()) return false;
 
   HTTPClient http;
   String url = String("http://") + host + ":" + String(port) + "/printer/gcode/script";
@@ -220,7 +220,7 @@ bool MoonrakerClient::postGcode(const String& script, const String& host, uint16
 }
 
 bool MoonrakerClient::postEmergencyStop(const String& host, uint16_t port) {
-  if (WiFi.status() != WL_CONNECTED || Network.isPortalActive()) return false;
+  if (WiFi.status() != WL_CONNECTED || Network.isWifiBusy()) return false;
 
   HTTPClient http;
   String url = String("http://") + host + ":" + String(port) + "/printer/emergency_stop";
@@ -252,7 +252,7 @@ void MoonrakerClient::taskLoop() {
     while (commandQueue && xQueueReceive(commandQueue, &cmd, 0) == pdTRUE) {
       const auto e = Network.getEndpoint();
       if (cmd.revision != e.revision || millis() - cmd.queuedAt > MOONRAKER_COMMAND_TTL_MS ||
-          !Network.isWifiConnected() || Network.isPortalActive()) {
+          !Network.isWifiConnected() || Network.isWifiBusy()) {
         commandResult(cmd.type == 2 ? "ESTOP NOT SENT" : "Command expired");
         continue;
       }
