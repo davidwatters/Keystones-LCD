@@ -9,3 +9,10 @@
 7. Test a harmless command on a mock server first, verify acknowledgement or unconfirmed status, and confirm no automatic retries.
 
 Only promote to a stable release after these pass. This test build is not a safety controller.
+
+## Bench observations (0.6.1-test.2)
+- ESP32-C3 revision 0.4, embedded 4MB flash, native USB Serial/JTAG; upload verified without erasing NVS.
+- Initial physical boot to READY confirmed. Saved Wi-Fi and Moonraker endpoint retained. Portal starts and serial diagnostics remain responsive during portal.
+- Final test build: 83.7% flash, 14.0% static RAM. Observed 178KB or more minimum free heap on the short run; loop maximum 147ms and frame count stopped increasing while screen remained unchanged.
+- Wi-Fi signal fluctuated -74 to -79dBm; 15 PC-to-controller pings suffered 60% packet loss, with received replies 25–921ms. PC-to-Moonraker exact snapshot requests returned HTTP 200 eight times in 228–261ms. LCD monitoring recorded intermittent HTTP -1/-11 followed by fresh snapshots. This is a network-path issue requiring further isolation, not proof of a firmware freeze.
+- Splash selector persistence, encoder edge cases, prolonged soak and command behavior still need bench verification. No live printer commands were sent.

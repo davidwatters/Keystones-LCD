@@ -37,7 +37,7 @@ void DuenderUI::showBoot(const char* msg, int percent) {
   w = u->getStrWidth(msg);
   u->drawStr((128 - w) / 2, 57, msg);
   drawProgress(18, 59, 92, 5, percent);
-  u->sendBuffer();
+  flushDisplay();
 }
 
 void DuenderUI::update() {
@@ -400,7 +400,7 @@ void DuenderUI::drawMenu() {
   char buf[28];
   snprintf(buf, sizeof(buf), "%d/%d", selected + 1, count);
   drawFooter(buf);
-  u->sendBuffer();
+  flushDisplay();
 }
 
 void DuenderUI::drawProgress(int x, int y, int w, int h, int pct) {
@@ -534,7 +534,7 @@ void DuenderUI::drawStatus() {
     u->drawStr(127 - stateW, 63, stateText.c_str());
   }
 
-  u->sendBuffer();
+  flushDisplay();
 }
 
 void DuenderUI::drawPrintStatus() {
@@ -546,7 +546,7 @@ void DuenderUI::drawPrintStatus() {
   drawProgress(0, 42, 100, 9, ps->progress);
   char b[12]; snprintf(b, sizeof(b), "%d%%", ps->progress); u->drawStr(104, 51, b);
   drawFooter();
-  u->sendBuffer();
+  flushDisplay();
 }
 
 void DuenderUI::drawMotion() {
@@ -559,7 +559,7 @@ void DuenderUI::drawMotion() {
   snprintf(b, sizeof(b), "Z %7.2f", ps->z); u->drawStr(0, 47, b);
   snprintf(b, sizeof(b), "Speed %.0f%%", ps->speedFactor);
   drawFooter(b);
-  u->sendBuffer();
+  flushDisplay();
 }
 
 void DuenderUI::drawTemps() {
@@ -571,7 +571,7 @@ void DuenderUI::drawTemps() {
   snprintf(b, sizeof(b), "Bed    %3.0f / %3.0f", ps->bedTemp, ps->bedTarget); u->drawStr(0, 35, b);
   snprintf(b, sizeof(b), "Fan    %3.0f%%", ps->fanPercent); u->drawStr(0, 47, b);
   drawFooter();
-  u->sendBuffer();
+  flushDisplay();
 }
 
 void DuenderUI::drawSystem() {
@@ -582,7 +582,7 @@ void DuenderUI::drawSystem() {
   u->drawStr(0, 35, ps->moonrakerOk ? "Moonraker OK" : "Moonraker FAIL");
   u->drawStr(0, 47, (String("IP ") + Network.localIP()).c_str());
   drawFooter("DuenderOS v" DUENDER_VERSION);
-  u->sendBuffer();
+  flushDisplay();
 }
 
 void DuenderUI::drawAbout() {
@@ -593,7 +593,7 @@ void DuenderUI::drawAbout() {
   u->drawStr(0, 34, "Universal Klipper");
   u->drawStr(0, 46, "By Stones");
   drawFooter(Network.getMoonrakerHost().c_str());
-  u->sendBuffer();
+  flushDisplay();
 }
 
 void DuenderUI::loadIpEditor() {
@@ -626,7 +626,7 @@ void DuenderUI::drawIpEditor() {
   int x = ipCursor * 28 + 7;
   u->drawHLine(x, 45, 14);
   drawFooter("Turn=Edit Press=Next");
-  u->sendBuffer();
+  flushDisplay();
 }
 
 
@@ -681,7 +681,7 @@ void DuenderUI::drawTextEditor() {
   snprintf(pos, sizeof(pos), "CHAR %d/%d  HOLD=SAVE", textCursor + 1, TEXT_EDIT_MAX);
   u->drawStr(1, 49, pos);
   drawFooter("Turn=Char  OK=Next");
-  u->sendBuffer();
+  flushDisplay();
 }
 
 void DuenderUI::startPrinterScanPage(bool quick) {
@@ -716,7 +716,7 @@ void DuenderUI::drawPrinterScan() {
   u->drawStr(66, 37, b);
   drawProgress(0, 44, 128, 8, Network.getScanProgress());
   drawFooter("Hold = stop");
-  u->sendBuffer();
+  flushDisplay();
 }
 
 void DuenderUI::selectFoundPrinter() {
@@ -740,7 +740,7 @@ void DuenderUI::drawPrinterSelect() {
     u->drawStr(0, 28, "No printers found");
     u->drawStr(0, 42, "Hold = back");
     drawFooter("Try manual IP");
-    u->sendBuffer();
+    flushDisplay();
     return;
   }
 
@@ -770,7 +770,7 @@ void DuenderUI::drawPrinterSelect() {
   char buf[28];
   snprintf(buf, sizeof(buf), "%d/%d OK=Save", foundPrinterSelected + 1, foundPrinterCount);
   drawFooter(buf);
-  u->sendBuffer();
+  flushDisplay();
 }
 
 void DuenderUI::beep(uint16_t freq, uint16_t ms) {
@@ -840,5 +840,18 @@ void DuenderUI::drawSplashSelector() {
   u->drawHLine(0, 47, 128);
   u->drawStr(0, 55, "Turn: preview");
   u->drawStr(0, 63, "Press: save Hold: back");
+  flushDisplay();
+}
+
+// The ST7920 framebuffer takes roughly 150ms to transmit over software SPI.
+// Avoid retransmission when pixels have not changed.
+void DuenderUI::flushDisplay() {
+  const size_t size = u->getBufferTileWidth() * u->getBufferTileHeight() * 8;
+  if (size != sizeof(lastFrame)) { u->sendBuffer(); return; }
+  const uint8_t* pixels = u->getBufferPtr();
+  if (haveFrame && memcmp(lastFrame, pixels, size) == 0) return;
   u->sendBuffer();
+  ++framesSent;
+  memcpy(lastFrame, pixels, size);
+  haveFrame = true;
 }

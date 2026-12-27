@@ -25,10 +25,15 @@ static uint32_t maxLoopMs = 0;
 static uint32_t lastLoopAt = 0;
 static uint32_t lastDiagAt = 0;
 static bool previousWifi = false;
-static void diagnostic() {
+static void diagnostic(bool verbose = false) {
   Serial.printf("DIAG uptime=%lu heap=%u minHeap=%u loopMax=%lu wifi=%d pollAge=%lu reset=%d\n",
     millis(), ESP.getFreeHeap(), ESP.getMinFreeHeap(), (unsigned long)maxLoopMs,
     Network.isWifiConnected(), Printer.lastUpdate ? millis() - Printer.lastUpdate : 0, (int)esp_reset_reason());
+  if (verbose) {
+    const auto endpoint = Network.getEndpoint();
+    Serial.printf("MR=%d stale=%d state=%s endpoint=%s:%u error=%s\n", Printer.moonrakerOk, Printer.stale, Printer.state.c_str(), endpoint.host.c_str(), endpoint.port, Printer.error.c_str());
+    Serial.printf("RSSI=%ld dBm IP=%s frames=%lu\n", (long)WiFi.RSSI(), Network.localIP().c_str(), (unsigned long)UI.frameCount());
+  }
 }
 void handleSerialCommand(String cmd);
 static void processSerial() {
@@ -63,7 +68,7 @@ void handleSerialCommand(String cmd) {
 
   if (upper == "HELP") {
     Serial.println("Commands: HELP DIAG NEXT QUICKSCAN FULLSCAN LIST PORTAL RESETWIFI NAME <text> HOME PAUSE RESUME CANCEL COOL PLA BELT MESH REPRINT BEEPON BEEPOFF GCODE <cmd>");
-  } else if (upper == "DIAG") diagnostic();
+  } else if (upper == "DIAG") diagnostic(true);
   else if (upper == "NEXT") UI.handleEncoder(1);
   else if (upper == "QUICKSCAN") Network.startQuickScan();
   else if (upper == "FULLSCAN" || upper == "SCAN") Network.startFullScan();

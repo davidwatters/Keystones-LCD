@@ -21,7 +21,7 @@ static uint32_t nextBackoff(uint32_t current) {
   if (current < 2000) return 2000;
   if (current < 5000) return 5000;
   if (current < 10000) return 10000;
-  return 30000;
+  return 10000;
 }
 }
 
@@ -280,8 +280,16 @@ void MoonrakerClient::taskLoop() {
           consecutiveFailures >= MOONRAKER_OFFLINE_FAILURES;
 
         if (!haveGoodState || (graceExpired && failureLimitReached)) {
-          // Only now replace the screen with OFFLINE.
-          publish(next);
+          // Preserve the timestamp/readings for diagnosis but mark them stale/offline.
+          if (haveGoodState) {
+            PrinterState offline = lastGoodState;
+            offline.wifiOk = next.wifiOk;
+            offline.moonrakerOk = false;
+            offline.stale = true;
+            offline.error = next.error;
+            offline.state = "offline";
+            publish(offline);
+          } else publish(next);
         } else if (haveGoodState) {
           // Keep displaying the last valid printer/macro state. Update Wi-Fi
           // status, but do not flash OFFLINE because of a single failed poll.
@@ -289,7 +297,7 @@ void MoonrakerClient::taskLoop() {
           stale.wifiOk = WiFi.status() == WL_CONNECTED;
           stale.moonrakerOk = true;
           stale.stale = true;
-          stale.error = "Retrying " + host + ":" + String(port);
+          stale.error = next.error;
           publish(stale);
         }
 

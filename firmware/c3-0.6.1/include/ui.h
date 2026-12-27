@@ -13,6 +13,7 @@ public:
   void handleEncoder(int delta);
   void handleButton(ButtonEvent ev);
   bool isBusy();
+  uint32_t frameCount() const { return framesSent; }
   void showCommandResult(const String& text) { setNotice(text); }
   unsigned long lastInputMs();
 
@@ -47,6 +48,10 @@ private:
   int foundPrinterSelected = 0;
   int foundPrinterTop = 0;
 
+  uint8_t lastFrame[1024]{};
+  bool haveFrame = false;
+  uint32_t framesSent = 0;
+  void flushDisplay();
   void drawHeader(const char* title);
   void drawFooter(const char* hint = nullptr);
   void drawMenu();
