@@ -6,7 +6,7 @@ Standalone Wi-Fi Klipper/Moonraker printer LCD controller firmware. This project
 
 | Hardware | Status |
 |---|---|
-| [ESP32-C3 + Creality 12864 ST7920](firmware/c3-0.6.1) | 0.6.1 development build; stability and branding pass, requires hardware testing |
+| [ESP32-C3 + Creality 12864 ST7920](firmware/c3-0.7.0) | 0.7.0 feature test; context menus, favorites, discovery, files and profiles |
 | [ESP32-C3 0.6.0](firmware/c3-0.6.0) | Previous published baseline |
 | [CYD ESP32 touchscreen](firmware/cyd-esp32-2432s028) | Separate experimental target |
 | TFT35 / Pro S3 | Placeholder directories; not released |
