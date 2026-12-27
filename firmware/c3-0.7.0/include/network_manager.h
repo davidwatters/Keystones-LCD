@@ -4,7 +4,7 @@
 #include <atomic>
 #include "config.h"
 
-#define DUENDER_MAX_PRINTERS 16
+#define KEYSTONES_MAX_PRINTERS 16
 
 struct MoonrakerEndpoint {
   String host;
@@ -22,7 +22,7 @@ struct FoundPrinter {
   uint16_t port;
 };
 
-class NetworkManagerDuender {
+class NetworkManagerKeystones {
 public:
   void begin();
   bool isWifiConnected();
@@ -84,7 +84,7 @@ private:
   std::atomic<uint8_t> splash{0};
   String deviceName = DEVICE_DISPLAY_NAME;
 
-  FoundPrinter found[DUENDER_MAX_PRINTERS];
+  FoundPrinter found[KEYSTONES_MAX_PRINTERS];
   int foundCount = 0;
   std::atomic<bool> scanActive{false};
   std::atomic<bool> scanQuickOnly{false};
@@ -125,4 +125,4 @@ private:
   void runScan(bool quickOnly);
 };
 
-extern NetworkManagerDuender Network;
+extern NetworkManagerKeystones Network;

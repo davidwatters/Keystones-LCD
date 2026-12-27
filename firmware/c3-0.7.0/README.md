@@ -1,4 +1,4 @@
-# Keystones LCD 0.7.0-test.2
+# Keystones LCD 0.7.0-beta.1
 
 ESP32-C3 + Creality ST7920 12864 LCD, same wiring and existing Wi-Fi/Moonraker settings as 0.6.1-test.2.
 
@@ -11,6 +11,6 @@ ESP32-C3 + Creality ST7920 12864 LCD, same wiring and existing Wi-Fi/Moonraker s
 - Catalog/files/metadata use background bounded HTTP; file and metadata reads retry twice with backoff; no G-code is automatically sent or retried. Network E-stop is NOT a hardware safety system.
 - Native USB serial DIAG reports UI and catalog status; BROWSE_TEST requests read-only root directory and first file's metadata, never starts printing.
 
-Use PlatformIO pio run; pio run -t upload without erase to keep existing NVS. Do not operate a running print during testing. A separate 0.6.1 branch remains for rollback. API-key auth, job history, guided maintenance, custom preheat presets and web installer are follow-on work.
+Use PlatformIO pio run; pio run -t upload without erase to keep existing NVS. Do not operate a running print during testing. The 0.6.1 stability test remains available in the repository. API-key auth, job history, guided maintenance, custom preheat presets and web installer are follow-on work.
 
 WiFi networks: Settings > Network > WiFi Networks scans 2.4GHz without erasing the current network. Select SSID, turn to choose a character, click to append, double-click to change character group, hold for join/delete/cancel. Password stays masked and is not printed to serial. A failed join restores the previous saved network. WiFi Status reports SSID, RSSI, channel, IP. WIFI_SCAN USB command is read-only and reports scan count.

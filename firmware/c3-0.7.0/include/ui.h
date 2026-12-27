@@ -7,7 +7,7 @@
 #include "extras.h"
 #include "local_settings.h"
 
-class DuenderUI {
+class KeystonesUI {
 public:
   void begin(U8G2_ST7920_128X64_F_SW_SPI* display, PrinterState* state);
   void showBoot(const char* msg, int percent);
@@ -46,7 +46,7 @@ private:
   uint8_t textCursor = 0;
   uint8_t splashSelected = 0;
 
-  FoundPrinter foundPrinters[DUENDER_MAX_PRINTERS];
+  FoundPrinter foundPrinters[KEYSTONES_MAX_PRINTERS];
   int foundPrinterCount = 0;
   int foundPrinterSelected = 0;
   int foundPrinterTop = 0;
@@ -144,4 +144,4 @@ private:
   int textCharIndex(char c);
 };
 
-extern DuenderUI UI;
+extern KeystonesUI UI;

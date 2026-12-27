@@ -6,7 +6,7 @@
 #include "network_manager.h"
 #include <WiFi.h>
 
-DuenderUI UI;
+KeystonesUI UI;
 
 static const char* MAIN_ITEMS[] = {"Status","Quick Actions","Favorites","Files","Macros","Printers","Print","Motion","Temperatures","System","Settings"};
 static const char* QUICK_OFFLINE[]={"Status","Connection","WiFi Networks","Printers","Settings","All menus"};
@@ -27,14 +27,14 @@ static const char* SPLASH_NAMES[] = {"Keystones", "Duender", "Creality", "Voron"
 static const char* SETTING_ITEMS[] = {"Network","Device Name","Splash Screen","Buzzer On/Off","Beeper Test","About","Back"};
 static const char* NETWORK_ITEMS[] = {"WiFi Status","WiFi Networks","Saved Printers","Quick Scan","Full Scan","Moonraker IP","WiFi Portal","Reset WiFi","Back"};
 
-void DuenderUI::begin(U8G2_ST7920_128X64_F_SW_SPI* display, PrinterState* state) {
+void KeystonesUI::begin(U8G2_ST7920_128X64_F_SW_SPI* display, PrinterState* state) {
   u = display;
   ps = state;
   Local.begin();
   page = PAGE_STATUS;
 }
 
-void DuenderUI::showBoot(const char* msg, int percent) {
+void KeystonesUI::showBoot(const char* msg, int percent) {
   u->clearBuffer();
   drawSplash(Network.getSplash());
   u->setFont(u8g2_font_6x12_tr);
@@ -48,7 +48,7 @@ void DuenderUI::showBoot(const char* msg, int percent) {
   flushDisplay();
 }
 
-void DuenderUI::update() {
+void KeystonesUI::update() {
   if (millis() - lastDraw < UI_DRAW_INTERVAL_MS) return;
   lastDraw = millis();
   refreshEndpointUI();
@@ -85,7 +85,7 @@ void DuenderUI::update() {
   }
 }
 
-void DuenderUI::handleEncoder(int delta) {
+void KeystonesUI::handleEncoder(int delta) {
   if (delta == 0) return;
   lastInput = millis();
   if(page==PAGE_WIFI_SCAN){navigateExtra(delta,(wifiListLoaded?wifiResults.count:0)+1);return;}
@@ -147,7 +147,7 @@ void DuenderUI::handleEncoder(int delta) {
   if (selected > topIndex + 2) topIndex = selected - 2;
 }
 
-void DuenderUI::handleButton(ButtonEvent ev) {
+void KeystonesUI::handleButton(ButtonEvent ev) {
   if(ev==BTN_NONE)return;
   lastInput=millis();
   if(page==PAGE_WIFI_STATUS){if(ev==BTN_SHORT||ev==BTN_LONG)page=PAGE_MENU;return;}
@@ -260,7 +260,7 @@ void DuenderUI::handleButton(ButtonEvent ev) {
   if(ev==BTN_SHORT){if(page==PAGE_STATUS)homeQuick();else if(page==PAGE_MENU)selectCurrent();else {page=PAGE_MENU;menu=MENU_MAIN;stackDepth=0;selected=topIndex=0;}}
 }
 
-const char* const* DuenderUI::menuItems(MenuId id, int& count) {
+const char* const* KeystonesUI::menuItems(MenuId id, int& count) {
   switch(id){
     case MENU_QUICK:
       switch(quickPhase){
@@ -286,7 +286,7 @@ const char* const* DuenderUI::menuItems(MenuId id, int& count) {
   }
 }
 
-const char* DuenderUI::menuTitle(MenuId id) {
+const char* KeystonesUI::menuTitle(MenuId id) {
   switch (id) {
     case MENU_QUICK:return "QUICK";
     case MENU_TUNE:return "TUNE";
@@ -304,7 +304,7 @@ const char* DuenderUI::menuTitle(MenuId id) {
   }
 }
 
-void DuenderUI::enterMenu(MenuId id) {
+void KeystonesUI::enterMenu(MenuId id) {
   if (stackDepth < 8) stack[stackDepth++] = menu;
   menu = id;
   selected = 0;
@@ -312,7 +312,7 @@ void DuenderUI::enterMenu(MenuId id) {
   page = PAGE_MENU;
 }
 
-void DuenderUI::goBack() {
+void KeystonesUI::goBack() {
   if (stackDepth > 0) {
     menu = stack[--stackDepth];
     selected = 0;
@@ -323,7 +323,7 @@ void DuenderUI::goBack() {
   }
 }
 
-void DuenderUI::selectCurrent() {
+void KeystonesUI::selectCurrent() {
   int count=0;const char* const* items=menuItems(menu,count);
   if(selected<0||selected>=count){selected=topIndex=0;return;}
   String item=items[selected];
@@ -361,7 +361,7 @@ void DuenderUI::selectCurrent() {
   executeAction(item);
 }
 
-void DuenderUI::executeAction(const String& item) {
+void KeystonesUI::executeAction(const String& item) {
   String g;uint8_t guard=1;
   if(item=="WiFi Portal"){setNotice(Network.startConfigPortal()?"Portal requested":"Portal busy");return;}
   if(item=="Reset WiFi"){requestConfirmation("Reset WiFi?","",3,0);return;}
@@ -388,7 +388,7 @@ void DuenderUI::executeAction(const String& item) {
   requestConfirmation(item+"?",g,1,guard);
 }
 
-void DuenderUI::drawHeader(const char* title) {
+void KeystonesUI::drawHeader(const char* title) {
   u->setDrawColor(1);
   u->drawBox(0, 0, 128, 11);
   u->setDrawColor(0);
@@ -410,7 +410,7 @@ void DuenderUI::drawHeader(const char* title) {
   u->setDrawColor(1);
 }
 
-void DuenderUI::drawFooter(const char* hint) {
+void KeystonesUI::drawFooter(const char* hint) {
   u->drawHLine(0, 53, 128);
   u->setFont(u8g2_font_5x7_tr);
   if (notice.length() && (int32_t)(noticeUntil - millis()) > 0) {
@@ -422,7 +422,7 @@ void DuenderUI::drawFooter(const char* hint) {
   }
 }
 
-void DuenderUI::drawMenu() {
+void KeystonesUI::drawMenu() {
   int count = 0;
   const char* const* items = menuItems(menu, count);
   u->clearBuffer();
@@ -450,14 +450,14 @@ void DuenderUI::drawMenu() {
   flushDisplay();
 }
 
-void DuenderUI::drawProgress(int x, int y, int w, int h, int pct) {
+void KeystonesUI::drawProgress(int x, int y, int w, int h, int pct) {
   pct = constrain(pct, 0, 100);
   u->drawFrame(x, y, w, h);
   int fill = map(pct, 0, 100, 0, w - 2);
   if (fill > 0) u->drawBox(x + 1, y + 1, fill, h - 2);
 }
 
-void DuenderUI::drawStatus() {
+void KeystonesUI::drawStatus() {
   u->clearBuffer();
   bool wifi=ps->wifiOk,mr=ps->moonrakerOk,printing=ps->state=="printing",paused=ps->state=="paused";
   bool heating=live()&&(ps->hotendTarget>ps->hotendTemp+5||(ps->bedPresent&&ps->bedTarget>ps->bedTemp+5));
@@ -494,7 +494,7 @@ void DuenderUI::drawStatus() {
   flushDisplay();
 }
 
-void DuenderUI::drawPrintStatus() {
+void KeystonesUI::drawPrintStatus() {
   u->clearBuffer();
   drawHeader("PRINT");
   u->setFont(u8g2_font_6x12_tr);
@@ -506,7 +506,7 @@ void DuenderUI::drawPrintStatus() {
   flushDisplay();
 }
 
-void DuenderUI::drawMotion() {
+void KeystonesUI::drawMotion() {
   u->clearBuffer();
   drawHeader("MOTION");
   u->setFont(u8g2_font_6x12_tr);
@@ -519,7 +519,7 @@ void DuenderUI::drawMotion() {
   flushDisplay();
 }
 
-void DuenderUI::drawTemps() {
+void KeystonesUI::drawTemps() {
   u->clearBuffer();
   drawHeader("TEMPS");
   u->setFont(u8g2_font_6x12_tr);
@@ -531,7 +531,7 @@ void DuenderUI::drawTemps() {
   flushDisplay();
 }
 
-void DuenderUI::drawSystem() {
+void KeystonesUI::drawSystem() {
   u->clearBuffer();drawHeader("LINK");u->setFont(u8g2_font_5x7_tr);char b[32];
   snprintf(b,sizeof(b),"WiFi %s %ld dBm",ps->wifiOk?"OK":"OFF",(long)(ps->wifiOk?WiFi.RSSI():0));u->drawStr(1,22,b);
   snprintf(b,sizeof(b),"MR %s age %lus",live()?"OK":ps->stale?"STALE":"OFF",(unsigned long)(ps->lastUpdate?(millis()-ps->lastUpdate)/1000:0));u->drawStr(1,34,b);
@@ -539,18 +539,18 @@ void DuenderUI::drawSystem() {
   drawFooter(ps->error.length()?clip(ps->error,25).c_str():"Hold=back");flushDisplay();
 }
 
-void DuenderUI::drawAbout() {
+void KeystonesUI::drawAbout() {
   u->clearBuffer();
   drawHeader("ABOUT");
   u->setFont(u8g2_font_6x12_tr);
-  u->drawStr(0, 22, "Keystones " DUENDER_VERSION);
+  u->drawStr(0, 22, "Keystones " KEYSTONES_VERSION);
   u->drawStr(0, 34, "Universal Klipper");
   u->drawStr(0, 46, "By Stones");
   drawFooter(Network.getMoonrakerHost().c_str());
   flushDisplay();
 }
 
-void DuenderUI::loadIpEditor() {
+void KeystonesUI::loadIpEditor() {
   String host = Network.getMoonrakerHost();
   int parts[4] = {0, 0, 0, 0};
   sscanf(host.c_str(), "%d.%d.%d.%d", &parts[0], &parts[1], &parts[2], &parts[3]);
@@ -558,7 +558,7 @@ void DuenderUI::loadIpEditor() {
   ipCursor = 0;
 }
 
-void DuenderUI::saveIpEditor() {
+void KeystonesUI::saveIpEditor() {
   String host = String(ipEdit[0]) + "." + String(ipEdit[1]) + "." + String(ipEdit[2]) + "." + String(ipEdit[3]);
   if (!Network.setEndpoint(host, Network.getMoonrakerPort())) { setNotice("Invalid IP"); return; }
   Moonraker.poll();
@@ -566,7 +566,7 @@ void DuenderUI::saveIpEditor() {
   page = PAGE_MENU;
 }
 
-void DuenderUI::drawIpEditor() {
+void KeystonesUI::drawIpEditor() {
   u->clearBuffer();
   drawHeader("MOON IP");
   u->setFont(u8g2_font_6x12_tr);
@@ -584,7 +584,7 @@ void DuenderUI::drawIpEditor() {
 }
 
 
-int DuenderUI::textCharIndex(char c) {
+int KeystonesUI::textCharIndex(char c) {
   static const char CHARSET[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.";
   for (int i = 0; CHARSET[i] != '\0'; i++) {
     if (CHARSET[i] == c) return i;
@@ -592,7 +592,7 @@ int DuenderUI::textCharIndex(char c) {
   return 0;
 }
 
-void DuenderUI::loadTextEditor() {
+void KeystonesUI::loadTextEditor() {
   String name = Network.getDeviceName();
   memset(textEdit, ' ', TEXT_EDIT_MAX);
   textEdit[TEXT_EDIT_MAX] = '\0';
@@ -602,7 +602,7 @@ void DuenderUI::loadTextEditor() {
   textCursor = 0;
 }
 
-void DuenderUI::saveTextEditor() {
+void KeystonesUI::saveTextEditor() {
   String name(textEdit);
   name.trim();
   if (name.length() == 0) name = DEVICE_DISPLAY_NAME;
@@ -611,7 +611,7 @@ void DuenderUI::saveTextEditor() {
   page = PAGE_MENU;
 }
 
-void DuenderUI::drawTextEditor() {
+void KeystonesUI::drawTextEditor() {
   u->clearBuffer();
   drawHeader("NAME");
 
@@ -638,7 +638,7 @@ void DuenderUI::drawTextEditor() {
   flushDisplay();
 }
 
-void DuenderUI::startPrinterScanPage(bool quick) {
+void KeystonesUI::startPrinterScanPage(bool quick) {
   foundPrinterCount = 0;
   foundPrinterSelected = 0;
   foundPrinterTop = 0;
@@ -648,9 +648,9 @@ void DuenderUI::startPrinterScanPage(bool quick) {
   setNotice(quick ? "Quick scan" : "Full scan");
 }
 
-void DuenderUI::drawPrinterScan() {
+void KeystonesUI::drawPrinterScan() {
   // Scanning runs in a background task; this page only reads progress/results.
-  foundPrinterCount = min(Network.getFoundPrinterCount(), DUENDER_MAX_PRINTERS);
+  foundPrinterCount = min(Network.getFoundPrinterCount(), KEYSTONES_MAX_PRINTERS);
 
   if (!Network.isPrinterScanActive()) {
     for (int i = 0; i < foundPrinterCount; i++) foundPrinters[i] = Network.getFoundPrinter(i);
@@ -673,7 +673,7 @@ void DuenderUI::drawPrinterScan() {
   flushDisplay();
 }
 
-void DuenderUI::selectFoundPrinter() {
+void KeystonesUI::selectFoundPrinter() {
   if (foundPrinterCount <= 0) {
     page = PAGE_MENU;
     return;
@@ -686,7 +686,7 @@ void DuenderUI::selectFoundPrinter() {
   page = PAGE_STATUS;
 }
 
-void DuenderUI::drawPrinterSelect() {
+void KeystonesUI::drawPrinterSelect() {
   u->clearBuffer();
   drawHeader("PRINTERS");
   u->setFont(u8g2_font_6x12_tr);
@@ -728,32 +728,32 @@ void DuenderUI::drawPrinterSelect() {
   flushDisplay();
 }
 
-void DuenderUI::beep(uint16_t freq, uint16_t ms) {
+void KeystonesUI::beep(uint16_t freq, uint16_t ms) {
   if (Network.isBeeperEnabled()) tone(BEEPER_PIN, freq, ms);
 }
 
-void DuenderUI::setNotice(const String& s) {
+void KeystonesUI::setNotice(const String& s) {
   notice = s;
   noticeUntil = millis() + 1600;
   beep(1800, 35);
 }
 
-bool DuenderUI::isBusy() {
+bool KeystonesUI::isBusy() {
   // Busy means do not do Moonraker HTTP polling. Keep encoder/UI responsive.
   return page == PAGE_PRINTER_SCAN || page == PAGE_IP_EDIT || page == PAGE_TEXT_EDIT || page == PAGE_MENU || page == PAGE_PRINTER_SELECT;
 }
 
-unsigned long DuenderUI::lastInputMs() {
+unsigned long KeystonesUI::lastInputMs() {
   return lastInput;
 }
 
-String DuenderUI::clip(String s, uint8_t maxChars) {
+String KeystonesUI::clip(String s, uint8_t maxChars) {
   if (s.length() <= maxChars) return s;
   return s.substring(0, maxChars - 1) + "~";
 }
 
 // Original monochrome drawings for printer-family options; no external logos.
-void DuenderUI::drawSplash(uint8_t style) {
+void KeystonesUI::drawSplash(uint8_t style) {
   if (style == 0) {
     u->drawXBMP((128 - KEYSTONES_LOGO_W) / 2, 0, KEYSTONES_LOGO_W, KEYSTONES_LOGO_H, keystonesLogo);
     return;
@@ -784,7 +784,7 @@ void DuenderUI::drawSplash(uint8_t style) {
   u->drawStr((128 - width) / 2, 42, name);
 }
 
-void DuenderUI::drawSplashSelector() {
+void KeystonesUI::drawSplashSelector() {
   u->clearBuffer();
   drawSplash(splashSelected);
   u->setFont(u8g2_font_5x7_tr);
@@ -800,7 +800,7 @@ void DuenderUI::drawSplashSelector() {
 
 // The ST7920 framebuffer takes roughly 150ms to transmit over software SPI.
 // Avoid retransmission when pixels have not changed.
-void DuenderUI::flushDisplay() {
+void KeystonesUI::flushDisplay() {
   const size_t size = u->getBufferTileWidth() * u->getBufferTileHeight() * 8;
   if (size != sizeof(lastFrame)) { u->sendBuffer(); return; }
   const uint8_t* pixels = u->getBufferPtr();
@@ -811,11 +811,11 @@ void DuenderUI::flushDisplay() {
   haveFrame = true;
 }
 
-bool DuenderUI::live() const {
+bool KeystonesUI::live() const {
   return ps && ps->wifiOk && ps->moonrakerOk && !ps->stale && !Network.isWifiBusy() &&
          millis()-ps->lastUpdate<=MOONRAKER_STALE_GRACE_MS;
 }
-uint8_t DuenderUI::phase() const {
+uint8_t KeystonesUI::phase() const {
   if(!live())return 0;
   if(ps->state=="printing")return 3;
   if(ps->state=="paused")return 4;
@@ -824,7 +824,7 @@ uint8_t DuenderUI::phase() const {
   if(ps->state=="standby"||ps->state=="complete"||ps->state=="cancelled")return 1;
   return 5;
 }
-void DuenderUI::refreshEndpointUI(){
+void KeystonesUI::refreshEndpointUI(){
   const auto ep=Network.getEndpoint();
   if(ep.revision!=extrasRevision){
     extrasRevision=ep.revision;catalogLoaded=false;catalog=PrinterCatalog{};
@@ -833,22 +833,22 @@ void DuenderUI::refreshEndpointUI(){
   }
   if(!catalogLoaded&&Extras.copyCatalog(extrasRevision,catalog))catalogLoaded=true;
 }
-void DuenderUI::homeQuick(){menu=MENU_QUICK;quickPhase=phase();stackDepth=0;selected=topIndex=0;page=PAGE_MENU;}
-void DuenderUI::openMacros(bool favorites){
+void KeystonesUI::homeQuick(){menu=MENU_QUICK;quickPhase=phase();stackDepth=0;selected=topIndex=0;page=PAGE_MENU;}
+void KeystonesUI::openMacros(bool favorites){
   refreshEndpointUI();extraSelected=extraTop=0;if(!catalogLoaded)Extras.requestCatalog();page=favorites?PAGE_FAVORITES:PAGE_MACROS;
 }
-bool DuenderUI::macroAvailable(const char* n)const{
+bool KeystonesUI::macroAvailable(const char* n)const{
   if(!catalogLoaded)return false;
   for(uint8_t i=0;i<catalog.count;++i)if(!strcasecmp(catalog.macros[i],n))return true;
   return false;
 }
-void DuenderUI::navigateExtra(int d,int total){
+void KeystonesUI::navigateExtra(int d,int total){
   if(total<=0){extraSelected=extraTop=0;return;}
   extraSelected=(extraSelected+d+total)%total;
   if(extraSelected<extraTop)extraTop=extraSelected;
   if(extraSelected>extraTop+2)extraTop=extraSelected-2;
 }
-void DuenderUI::renderRows(const char* title,const String* rows,int count,int selection,int top,const char* footer){
+void KeystonesUI::renderRows(const char* title,const String* rows,int count,int selection,int top,const char* footer){
   u->clearBuffer();drawHeader(title);u->setFont(u8g2_font_6x12_tr);
   for(int i=0;i<3&&top+i<count;++i){int y=24+i*14;
     if(top+i==selection){u->drawBox(0,y-11,128,13);u->setDrawColor(0);u->drawStr(2,y,">");}
@@ -856,7 +856,7 @@ void DuenderUI::renderRows(const char* title,const String* rows,int count,int se
   }
   drawFooter(footer);flushDisplay();
 }
-void DuenderUI::drawMacroList(){
+void KeystonesUI::drawMacroList(){
   if(!catalogLoaded&&Extras.copyCatalog(extrasRevision,catalog))catalogLoaded=true;
   const bool fav=page==PAGE_FAVORITES;int n=fav?Local.favorites.count:catalog.count;
   if(extraSelected>n)extraSelected=extraTop=0;
@@ -868,15 +868,15 @@ void DuenderUI::drawMacroList(){
   const char* foot=!catalogLoaded&&!fav?"Finding macros...":(!fav&&catalog.truncated?"List limited":"Press=options Hold=back");
   renderRows(fav?"FAVORITES":"MACROS",rows,n+1,extraSelected,extraTop,foot);
 }
-void DuenderUI::drawMacroActions(){
+void KeystonesUI::drawMacroActions(){
   String rows[3]={"Run",Local.isFavorite(selectedMacro.c_str())?"Remove favorite":"Pin favorite","Back"};
   renderRows("MACRO",rows,3,macroAction,0,clip(selectedMacro,25).c_str());
 }
-void DuenderUI::openFiles(const String& dir){
+void KeystonesUI::openFiles(const String& dir){
   refreshEndpointUI();folder=dir;extraSelected=extraTop=0;fileLoaded=false;
   fileRequestId=Extras.requestDirectory(extrasRevision,folder);requestStarted=millis();page=PAGE_FILES;
 }
-void DuenderUI::drawFileList(){
+void KeystonesUI::drawFileList(){
   if(!fileLoaded&&Extras.copyDirectory(extrasRevision,fileRequestId,directory)){fileLoaded=true;extraSelected=extraTop=0;}
   int n=fileLoaded&&directory.ok?directory.count:0;String rows[3];
   for(int i=0;i<3&&extraTop+i<=n;i++){
@@ -887,7 +887,7 @@ void DuenderUI::drawFileList(){
   const char* foot=!fileLoaded?(millis()-requestStarted>8000?"Waiting - press retry":"Loading files..."):(!directory.ok?directory.error:(directory.truncated?"List limited":"Select file/folder"));
   renderRows("FILES",rows,n+1,extraSelected,extraTop,foot);
 }
-void DuenderUI::drawFileMeta(){
+void KeystonesUI::drawFileMeta(){
   if(!metaLoaded&&Extras.copyMetadata(extrasRevision,metaRequestId,fileMeta))metaLoaded=true;
   u->clearBuffer();drawHeader("FILE");u->setFont(u8g2_font_5x7_tr);
   String name=chosenFile.substring(chosenFile.lastIndexOf('/')+1);u->drawStr(1,23,clip(name,25).c_str());char buf[32];
@@ -900,8 +900,8 @@ void DuenderUI::drawFileMeta(){
   }else u->drawStr(1,35,metaLoaded?fileMeta.error:"Metadata loading");
   drawFooter(phase()==1?"Press=start Hold=back":"Printer not idle");flushDisplay();
 }
-void DuenderUI::openProfiles(){refreshEndpointUI();extraSelected=extraTop=0;page=PAGE_PROFILES;}
-void DuenderUI::drawProfiles(){
+void KeystonesUI::openProfiles(){refreshEndpointUI();extraSelected=extraTop=0;page=PAGE_PROFILES;}
+void KeystonesUI::drawProfiles(){
   const auto ep=Network.getEndpoint();String rows[3];int n=Local.profileCount;
   for(int i=0;i<3&&extraTop+i<n+3;i++){int idx=extraTop+i;
     if(idx<n){const auto& pr=Local.profiles[idx];rows[i]=String(ep.host==pr.host&&ep.port==pr.port?"* ":"")+pr.host+":"+String(pr.port);}
@@ -909,7 +909,7 @@ void DuenderUI::drawProfiles(){
   }
   renderRows("PRINTERS",rows,n+3,extraSelected,extraTop,"Press=switch Hold=back");
 }
-void DuenderUI::openTune(uint8_t kind){
+void KeystonesUI::openTune(uint8_t kind){
   if(phase()!=3&&phase()!=4){setNotice("No active print");return;}
   if(kind==2&&!ps->fanPresent){setNotice("No part fan");return;}
   tuneKind=kind;tuneStep=5;
@@ -919,25 +919,25 @@ void DuenderUI::openTune(uint8_t kind){
   else{tuneValue=0;tuneMin=-5;tuneMax=5;tuneStep=1;}
   tuneValue=constrain(tuneValue,tuneMin,tuneMax);page=PAGE_TUNE;
 }
-void DuenderUI::drawTuneValue(){
+void KeystonesUI::drawTuneValue(){
   const char* names[]={"PRINT SPEED","FLOW","PART FAN","Z CHANGE"};
   u->clearBuffer();drawHeader(names[tuneKind]);u->setFont(u8g2_font_7x14B_tr);
   char b[24];if(tuneKind<3)snprintf(b,sizeof(b),"%d%%",tuneValue);else snprintf(b,sizeof(b),"%+.2f mm",tuneValue*.02);
   u->drawStr((128-u->getStrWidth(b))/2,33,b);u->setFont(u8g2_font_5x7_tr);u->drawStr(1,47,tuneKind<3?"Turn to adjust":"Incremental; check gap");
   drawFooter("Press=apply Hold=back");flushDisplay();
 }
-void DuenderUI::requestConfirmation(const String& title,const String& command,uint8_t kind,uint8_t guard){
+void KeystonesUI::requestConfirmation(const String& title,const String& command,uint8_t kind,uint8_t guard){
   confirmReturn=page;confirmTitle=title;confirmCommand=command;confirmKind=kind;confirmGuard=guard;
   confirmRevision=Network.getEndpoint().revision;confirmYes=false;page=PAGE_CONFIRM;
 }
-void DuenderUI::drawConfirm(){
+void KeystonesUI::drawConfirm(){
   u->clearBuffer();drawHeader("CONFIRM");u->setFont(u8g2_font_6x12_tr);u->drawStr(1,24,clip(confirmTitle,21).c_str());u->setFont(u8g2_font_5x7_tr);
   String detail=confirmKind==4?wifiSelectedSSID:confirmKind==2?confirmCommand.substring(confirmCommand.lastIndexOf('/')+1):Network.getMoonrakerHost()+":"+String(Network.getMoonrakerPort());
   u->drawStr(1,34,clip(detail,25).c_str());u->setFont(u8g2_font_6x12_tr);
   u->drawBox(confirmYes?69:8,38,51,14);u->setDrawColor(confirmYes?1:0);u->drawStr(22,49,"NO");u->setDrawColor(confirmYes?0:1);u->drawStr(82,49,"YES");u->setDrawColor(1);
   drawFooter("Turn to Yes, press");flushDisplay();
 }
-void DuenderUI::runConfirmation(){
+void KeystonesUI::runConfirmation(){
   page=confirmReturn;
   if(confirmRevision!=Network.getEndpoint().revision){setNotice("Printer changed");return;}
   if(confirmKind==3){Network.resetWiFiAndSettings();setNotice("Reset requested");return;}
@@ -953,25 +953,25 @@ void DuenderUI::runConfirmation(){
   if(ok){page=PAGE_STATUS;menu=MENU_MAIN;stackDepth=0;selected=topIndex=0;}
 }
 
-void DuenderUI::debugState() const{
+void KeystonesUI::debugState() const{
   Serial.printf("UI page=%d menu=%d selected=%d extra=%d catalog=%d macros=%u files=%u profiles=%u favorites=%u\n",
     (int)page,(int)menu,selected,extraSelected,catalogLoaded,catalog.count,fileLoaded?directory.count:0,Local.profileCount,Local.favorites.count);
 }
 
-void DuenderUI::clearWifiPassword(){
+void KeystonesUI::clearWifiPassword(){
   volatile char* q=wifiPassword;for(size_t i=0;i<sizeof(wifiPassword);i++)q[i]=0;
   wifiPasswordLen=0;wifiGroup=wifiChar=0;
 }
-const char* DuenderUI::wifiCharset() const {
+const char* KeystonesUI::wifiCharset() const {
   static const char* groups[]={"abcdefghijklmnopqrstuvwxyz","ABCDEFGHIJKLMNOPQRSTUVWXYZ","0123456789"," !\"#$%&'()*+,-./:;<=>?@[\\]^_\x60{|}~"};
   return groups[wifiGroup<4?wifiGroup:0];
 }
-void DuenderUI::openWifiScan(){
+void KeystonesUI::openWifiScan(){
   if(ps->state=="printing"||ps->state=="paused"||ps->activityState.equalsIgnoreCase("Printing")){setNotice("Wait for idle");return;}
   if(!Network.requestWifiScan()){setNotice("WiFi busy");return;}
   wifiListLoaded=false;extraSelected=extraTop=0;clearWifiPassword();page=PAGE_WIFI_SCAN;
 }
-void DuenderUI::drawWifiNetworks(){
+void KeystonesUI::drawWifiNetworks(){
   if(!wifiListLoaded&&Network.copyWifiScan(wifiResults)){wifiListLoaded=true;extraSelected=extraTop=0;}
   int n=wifiListLoaded&&wifiResults.ok?wifiResults.count:0;String rows[3];String connected=WiFi.SSID();
   for(int i=0;i<3&&extraTop+i<=n;i++){
@@ -981,7 +981,7 @@ void DuenderUI::drawWifiNetworks(){
   const char* footer=!wifiListLoaded?"Scanning 2.4GHz":!wifiResults.ok?"Scan failed - retry":wifiResults.truncated?"Strongest networks":"RSSI + SSID; * current";
   renderRows("WIFI",rows,n+1,extraSelected,extraTop,footer);
 }
-void DuenderUI::chooseWifi(){
+void KeystonesUI::chooseWifi(){
   if(!wifiListLoaded||!wifiResults.ok||extraSelected<1||extraSelected>wifiResults.count)return;
   auto& ap=wifiResults.aps[extraSelected-1];wifiAuth=ap.auth;wifiSelectedSSID=ap.ssid;
   if(wifiSelectedSSID==WiFi.SSID()&&WiFi.status()==WL_CONNECTED){setNotice("Already connected");return;}
@@ -989,25 +989,25 @@ void DuenderUI::chooseWifi(){
   clearWifiPassword();wifiAction=2;
   if(wifiAuth==WIFI_AUTH_OPEN)requestConfirmation("Join OPEN WiFi?","",4,0);else page=PAGE_WIFI_PASS;
 }
-void DuenderUI::drawWifiPassword(){
+void KeystonesUI::drawWifiPassword(){
   u->clearBuffer();drawHeader("WI-FI PASS");u->setFont(u8g2_font_5x7_tr);u->drawStr(1,21,clip(wifiSelectedSSID,25).c_str());
   char mask[19];uint8_t n=min((uint8_t)16,wifiPasswordLen);memset(mask,'*',n);mask[n]=0;
   char b[32];snprintf(b,sizeof(b),"%u chars %s",wifiPasswordLen,mask);u->drawStr(1,31,clip(b,25).c_str());
   const char* group[]={"abc","ABC","123","SYM"};snprintf(b,sizeof(b),"%s  [%c]",group[wifiGroup],wifiCharset()[wifiChar]);u->setFont(u8g2_font_7x14B_tr);u->drawStr((128-u->getStrWidth(b))/2,48,b);
   drawFooter("Click:add 2x:group Hold");flushDisplay();
 }
-void DuenderUI::drawWifiActions(){
+void KeystonesUI::drawWifiActions(){
   const String all[]={"Join WiFi","Delete last","Keep editing","Cancel"};int top=wifiAction>2?1:0;String rows[3];for(int i=0;i<3&&top+i<4;i++)rows[i]=all[top+i];
   renderRows("PASSWORD",rows,4,wifiAction,top,"Hold=edit");
 }
-void DuenderUI::drawWifiConnect(){
+void KeystonesUI::drawWifiConnect(){
   u->clearBuffer();drawHeader("WIFI");u->setFont(u8g2_font_6x12_tr);u->drawStr(1,23,clip(wifiSelectedSSID,21).c_str());
   if(Network.wifiConnectBusy()){u->drawStr(1,37,"Connecting...");u->setFont(u8g2_font_5x7_tr);u->drawStr(1,47,"Trying without saving");}
   else if(Network.wifiConnectResult()==1){u->drawStr(1,37,"Connected + saved");u->setFont(u8g2_font_5x7_tr);u->drawStr(1,47,Network.localIP().c_str());}
   else{u->drawStr(1,37,"Join failed");u->setFont(u8g2_font_5x7_tr);u->drawStr(1,47,"Restored old settings");}
   drawFooter(Network.wifiConnectBusy()?"Please wait":"Press=back");flushDisplay();
 }
-void DuenderUI::drawWifiStatus(){
+void KeystonesUI::drawWifiStatus(){
   u->clearBuffer();drawHeader("WIFI INFO");u->setFont(u8g2_font_5x7_tr);
   String ssid=WiFi.SSID();u->drawStr(1,22,clip(ssid.length()?ssid:"Not connected",25).c_str());
   char b[32];snprintf(b,sizeof(b),"RSSI %lddBm Ch%ld",(long)WiFi.RSSI(),(long)WiFi.channel());u->drawStr(1,34,b);

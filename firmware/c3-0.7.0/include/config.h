@@ -1,6 +1,6 @@
 #pragma once
 
-// DuenderOS v0.6.0 runtime device-name editor build
+// Keystones LCD C3 firmware
 // First boot creates captive portal SETUP_AP_NAME.
 
 #define SETUP_AP_NAME "Keystones-Setup"
@@ -8,7 +8,7 @@
 // Name shown in the boot screen and the left side of every page header.
 // Change only this line to brand the display for another printer.
 #define DEVICE_DISPLAY_NAME "Keystones"
-#define SETUP_AP_PASSWORD "duenderos"
+#define SETUP_AP_PASSWORD "keystones"
 
 #define DEFAULT_MOONRAKER_HOST "0.0.0.0"
 #define DEFAULT_MOONRAKER_PORT 7125
@@ -35,7 +35,7 @@
 #define ENCODER_STEPS_PER_DETENT 4
 #define ENCODER_REVERSE 0
 
-#define DUENDER_VERSION "0.7.0-test.2"
+#define KEYSTONES_VERSION "0.7.0-beta.1"
 
 // Responsiveness tuning
 #define MOONRAKER_POLL_INTERVAL_MS 5000

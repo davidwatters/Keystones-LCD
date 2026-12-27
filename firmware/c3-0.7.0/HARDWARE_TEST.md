@@ -11,3 +11,6 @@
 - Native USB reports current SSID, channel and BSSID without credentials.
 - Hardware scan completed, eight distinct network/auth combinations, not truncated. Controller retained current network after scan; no network switch or password submission tested.
 - Build: 87.1% application flash, 20.6% static RAM. Read-only scan did not reset controller. SSID and scan verified; on-screen password editing, successful/failed join and persistence require manual bench validation.
+
+## v0.7.0-beta.1
+Rebranded build compiled successfully (87.1% application flash, 20.6% static RAM). The version and setup access-point password changed; the preceding hardware tests were on test.2. The beta binary itself has not yet been flashed on hardware.

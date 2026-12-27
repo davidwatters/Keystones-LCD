@@ -9,7 +9,7 @@
 #include <ArduinoJson.h>
 #include "bounded_response.h"
 
-NetworkManagerDuender Network;
+NetworkManagerKeystones Network;
 static Preferences prefs;
 
 namespace {
@@ -17,11 +17,11 @@ static const uint16_t SCAN_PORTS[] = {7125, 7126, 7127, 7128, 7129, 7130};
 static const int SCAN_PORT_COUNT = sizeof(SCAN_PORTS) / sizeof(SCAN_PORTS[0]);
 }
 
-String NetworkManagerDuender::ipToString(const IPAddress& ip) {
+String NetworkManagerKeystones::ipToString(const IPAddress& ip) {
   return String(ip[0]) + "." + String(ip[1]) + "." + String(ip[2]) + "." + String(ip[3]);
 }
 
-void NetworkManagerDuender::loadSettings() {
+void NetworkManagerKeystones::loadSettings() {
   prefs.begin("duender", true);
   moonHost = prefs.getString("moonHost", DEFAULT_MOONRAKER_HOST);
   moonPort = prefs.getUShort("moonPort", DEFAULT_MOONRAKER_PORT);
@@ -38,7 +38,7 @@ void NetworkManagerDuender::loadSettings() {
   if (deviceName.length() > 16) deviceName = deviceName.substring(0, 16);
 }
 
-void NetworkManagerDuender::saveSettings() {
+void NetworkManagerKeystones::saveSettings() {
   if (!settingsMutex || xSemaphoreTake(settingsMutex, portMAX_DELAY) != pdTRUE) return;
   const MoonrakerEndpoint endpoint = getEndpoint();
   const String name = getDeviceName();
@@ -51,7 +51,7 @@ void NetworkManagerDuender::saveSettings() {
   xSemaphoreGive(settingsMutex);
 }
 
-void NetworkManagerDuender::saveBeeper() {
+void NetworkManagerKeystones::saveBeeper() {
   if (!settingsMutex || xSemaphoreTake(settingsMutex, portMAX_DELAY) != pdTRUE) return;
   prefs.begin("duender", false);
   prefs.putBool("beeper", beeperEnabled);
@@ -59,7 +59,7 @@ void NetworkManagerDuender::saveBeeper() {
   xSemaphoreGive(settingsMutex);
 }
 
-void NetworkManagerDuender::begin() {
+void NetworkManagerKeystones::begin() {
   loadSettings();
   dataMutex = xSemaphoreCreateMutex();
   settingsMutex = xSemaphoreCreateMutex();
@@ -73,11 +73,11 @@ void NetworkManagerDuender::begin() {
     Serial.println("Network init: WiFi task allocation failed");
 }
 
-void NetworkManagerDuender::wifiTaskEntry(void* arg) {
-  static_cast<NetworkManagerDuender*>(arg)->wifiTaskLoop();
+void NetworkManagerKeystones::wifiTaskEntry(void* arg) {
+  static_cast<NetworkManagerKeystones*>(arg)->wifiTaskLoop();
 }
 
-void NetworkManagerDuender::wifiTaskLoop() {
+void NetworkManagerKeystones::wifiTaskLoop() {
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
   WiFi.setAutoReconnect(true);
@@ -114,7 +114,7 @@ void NetworkManagerDuender::wifiTaskLoop() {
   }
 }
 
-void NetworkManagerDuender::runPortal() {
+void NetworkManagerKeystones::runPortal() {
   portalActive.store(true);
   portalCancel.store(false);
   cancelPrinterScan();
@@ -148,15 +148,15 @@ void NetworkManagerDuender::runPortal() {
   portalActive.store(false);
 }
 
-bool NetworkManagerDuender::isWifiConnected() {
+bool NetworkManagerKeystones::isWifiConnected() {
   return WiFi.status() == WL_CONNECTED;
 }
 
-String NetworkManagerDuender::localIP() {
+String NetworkManagerKeystones::localIP() {
   return isWifiConnected() ? WiFi.localIP().toString() : "0.0.0.0";
 }
 
-MoonrakerEndpoint NetworkManagerDuender::getEndpoint() {
+MoonrakerEndpoint NetworkManagerKeystones::getEndpoint() {
   MoonrakerEndpoint e{DEFAULT_MOONRAKER_HOST, DEFAULT_MOONRAKER_PORT, 0};
   if (dataMutex && xSemaphoreTake(dataMutex, portMAX_DELAY) == pdTRUE) {
     e.host = moonHost;
@@ -167,10 +167,10 @@ MoonrakerEndpoint NetworkManagerDuender::getEndpoint() {
   return e;
 }
 
-String NetworkManagerDuender::getMoonrakerHost() { return getEndpoint().host; }
-uint16_t NetworkManagerDuender::getMoonrakerPort() { return getEndpoint().port; }
+String NetworkManagerKeystones::getMoonrakerHost() { return getEndpoint().host; }
+uint16_t NetworkManagerKeystones::getMoonrakerPort() { return getEndpoint().port; }
 
-bool NetworkManagerDuender::setEndpoint(const String& host, uint16_t port) {
+bool NetworkManagerKeystones::setEndpoint(const String& host, uint16_t port) {
   String clean = host;
   clean.trim();
   IPAddress ip;
@@ -189,10 +189,10 @@ bool NetworkManagerDuender::setEndpoint(const String& host, uint16_t port) {
   return true;
 }
 
-void NetworkManagerDuender::setMoonrakerHost(const String& host) { setEndpoint(host, getEndpoint().port); }
-void NetworkManagerDuender::setMoonrakerPort(uint16_t port) { setEndpoint(getEndpoint().host, port); }
+void NetworkManagerKeystones::setMoonrakerHost(const String& host) { setEndpoint(host, getEndpoint().port); }
+void NetworkManagerKeystones::setMoonrakerPort(uint16_t port) { setEndpoint(getEndpoint().host, port); }
 
-String NetworkManagerDuender::getDeviceName() {
+String NetworkManagerKeystones::getDeviceName() {
   String value = DEVICE_DISPLAY_NAME;
   if (dataMutex && xSemaphoreTake(dataMutex, portMAX_DELAY) == pdTRUE) {
     value = deviceName;
@@ -201,7 +201,7 @@ String NetworkManagerDuender::getDeviceName() {
   return value.length() ? value : String(DEVICE_DISPLAY_NAME);
 }
 
-void NetworkManagerDuender::setDeviceName(const String& name) {
+void NetworkManagerKeystones::setDeviceName(const String& name) {
   String clean = name;
   clean.trim();
   if (!clean.length()) clean = DEVICE_DISPLAY_NAME;
@@ -214,11 +214,11 @@ void NetworkManagerDuender::setDeviceName(const String& name) {
   saveSettings();
 }
 
-bool NetworkManagerDuender::isBeeperEnabled() { return beeperEnabled; }
-void NetworkManagerDuender::setBeeperEnabled(bool enabled) { beeperEnabled = enabled; saveBeeper(); }
-bool NetworkManagerDuender::toggleBeeper() { beeperEnabled = !beeperEnabled; saveBeeper(); return beeperEnabled; }
+bool NetworkManagerKeystones::isBeeperEnabled() { return beeperEnabled; }
+void NetworkManagerKeystones::setBeeperEnabled(bool enabled) { beeperEnabled = enabled; saveBeeper(); }
+bool NetworkManagerKeystones::toggleBeeper() { beeperEnabled = !beeperEnabled; saveBeeper(); return beeperEnabled; }
 
-bool NetworkManagerDuender::testMoonraker(const String& host, uint16_t port, uint16_t timeoutMs) {
+bool NetworkManagerKeystones::testMoonraker(const String& host, uint16_t port, uint16_t timeoutMs) {
   if (!isWifiConnected()) return false;
 
   WiFiClient client;
@@ -252,7 +252,7 @@ bool NetworkManagerDuender::testMoonraker(const String& host, uint16_t port, uin
   return false;
 }
 
-bool NetworkManagerDuender::getMoonrakerInfo(const String& host, FoundPrinter& out, uint16_t port, uint16_t timeoutMs) {
+bool NetworkManagerKeystones::getMoonrakerInfo(const String& host, FoundPrinter& out, uint16_t port, uint16_t timeoutMs) {
   if (!isWifiConnected() || isPortalActive()) return false;
 
   HTTPClient http;
@@ -290,7 +290,7 @@ bool NetworkManagerDuender::getMoonrakerInfo(const String& host, FoundPrinter& o
   return true;
 }
 
-bool NetworkManagerDuender::alreadyFound(const String& host, uint16_t port) {
+bool NetworkManagerKeystones::alreadyFound(const String& host, uint16_t port) {
   bool result = false;
   if (dataMutex && xSemaphoreTake(dataMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
     for (int i = 0; i < foundCount; i++) {
@@ -304,23 +304,23 @@ bool NetworkManagerDuender::alreadyFound(const String& host, uint16_t port) {
   return result;
 }
 
-void NetworkManagerDuender::addPrinterIfValid(const String& host, uint16_t port, uint16_t timeoutMs) {
+void NetworkManagerKeystones::addPrinterIfValid(const String& host, uint16_t port, uint16_t timeoutMs) {
   if (alreadyFound(host, port)) return;
 
   FoundPrinter fp;
   if (!getMoonrakerInfo(host, fp, port, timeoutMs)) return;
 
   if (dataMutex && xSemaphoreTake(dataMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
-    if (foundCount < DUENDER_MAX_PRINTERS) found[foundCount++] = fp;
+    if (foundCount < KEYSTONES_MAX_PRINTERS) found[foundCount++] = fp;
     xSemaphoreGive(dataMutex);
   }
 }
 
-void NetworkManagerDuender::startPrinterScan() { startFullScan(); }
-bool NetworkManagerDuender::startQuickScan() { return startScan(true); }
-bool NetworkManagerDuender::startFullScan() { return startScan(false); }
+void NetworkManagerKeystones::startPrinterScan() { startFullScan(); }
+bool NetworkManagerKeystones::startQuickScan() { return startScan(true); }
+bool NetworkManagerKeystones::startFullScan() { return startScan(false); }
 
-bool NetworkManagerDuender::startScan(bool quick) {
+bool NetworkManagerKeystones::startScan(bool quick) {
   if (!scanTaskHandle || !isWifiConnected() || isWifiBusy()) return false;
   bool expected = false;
   // Cancellation does not release ownership until the worker has stopped.
@@ -337,11 +337,11 @@ bool NetworkManagerDuender::startScan(bool quick) {
   return true;
 }
 
-void NetworkManagerDuender::scanTaskEntry(void* arg) {
-  static_cast<NetworkManagerDuender*>(arg)->scanTaskLoop();
+void NetworkManagerKeystones::scanTaskEntry(void* arg) {
+  static_cast<NetworkManagerKeystones*>(arg)->scanTaskLoop();
 }
 
-void NetworkManagerDuender::scanTaskLoop() {
+void NetworkManagerKeystones::scanTaskLoop() {
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     if (scanActive.load()) runScan(scanQuickOnly.load());
@@ -350,7 +350,7 @@ void NetworkManagerDuender::scanTaskLoop() {
   }
 }
 
-void NetworkManagerDuender::runScan(bool quickOnly) {
+void NetworkManagerKeystones::runScan(bool quickOnly) {
   IPAddress ip = WiFi.localIP();
   IPAddress gw = WiFi.gatewayIP();
   String prefix = String(ip[0]) + "." + String(ip[1]) + "." + String(ip[2]) + ".";
@@ -420,14 +420,14 @@ void NetworkManagerDuender::runScan(bool quickOnly) {
   if (!scanCancel.load() && isWifiConnected()) scanProgress.store(100);
 }
 
-bool NetworkManagerDuender::updatePrinterScan() { return scanActive; }
-bool NetworkManagerDuender::isPrinterScanActive() { return scanActive; }
-void NetworkManagerDuender::cancelPrinterScan() { scanCancel.store(true); }
-int NetworkManagerDuender::getScanProgress() { return scanProgress; }
-int NetworkManagerDuender::getScanCurrentHost() { return scanCurrentHost; }
-uint16_t NetworkManagerDuender::getScanCurrentPort() { return scanCurrentPort; }
+bool NetworkManagerKeystones::updatePrinterScan() { return scanActive; }
+bool NetworkManagerKeystones::isPrinterScanActive() { return scanActive; }
+void NetworkManagerKeystones::cancelPrinterScan() { scanCancel.store(true); }
+int NetworkManagerKeystones::getScanProgress() { return scanProgress; }
+int NetworkManagerKeystones::getScanCurrentHost() { return scanCurrentHost; }
+uint16_t NetworkManagerKeystones::getScanCurrentPort() { return scanCurrentPort; }
 
-int NetworkManagerDuender::getFoundPrinterCount() {
+int NetworkManagerKeystones::getFoundPrinterCount() {
   int count = 0;
   if (dataMutex && xSemaphoreTake(dataMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
     count = foundCount;
@@ -436,7 +436,7 @@ int NetworkManagerDuender::getFoundPrinterCount() {
   return count;
 }
 
-FoundPrinter NetworkManagerDuender::getFoundPrinter(int index) {
+FoundPrinter NetworkManagerKeystones::getFoundPrinter(int index) {
   FoundPrinter result;
   result.name = "";
   result.host = "";
@@ -449,7 +449,7 @@ FoundPrinter NetworkManagerDuender::getFoundPrinter(int index) {
   return result;
 }
 
-int NetworkManagerDuender::scanPrinters(FoundPrinter* out, int maxCount) {
+int NetworkManagerKeystones::scanPrinters(FoundPrinter* out, int maxCount) {
   startQuickScan();
   unsigned long started = millis();
   while (isPrinterScanActive() && millis() - started < 15000) vTaskDelay(pdMS_TO_TICKS(10));
@@ -459,7 +459,7 @@ int NetworkManagerDuender::scanPrinters(FoundPrinter* out, int maxCount) {
   return n;
 }
 
-bool NetworkManagerDuender::autoScanMoonraker() {
+bool NetworkManagerKeystones::autoScanMoonraker() {
   if (!isWifiConnected()) return false;
   if (testMoonraker(getMoonrakerHost(), getMoonrakerPort(), 180)) return true;
 
@@ -478,36 +478,36 @@ bool NetworkManagerDuender::autoScanMoonraker() {
   return false;
 }
 
-bool NetworkManagerDuender::startConfigPortal() {
+bool NetworkManagerKeystones::startConfigPortal() {
   if (!wifiTaskHandle || isWifiBusy() || portalRequested.load()) return false;
   portalRequested.store(true);
   return true;
 }
 
-void NetworkManagerDuender::resetWiFiAndSettings() {
+void NetworkManagerKeystones::resetWiFiAndSettings() {
   if (wifiTaskHandle) {
     portalCancel.store(true);
     resetRequested.store(true);
   }
 }
 
-void NetworkManagerDuender::setSplash(uint8_t style) {
+void NetworkManagerKeystones::setSplash(uint8_t style) {
   if (style > 5) return;
   splash.store(style);
   saveSettings();
 }
 
-bool NetworkManagerDuender::requestWifiScan(){
+bool NetworkManagerKeystones::requestWifiScan(){
   if(!wifiTaskHandle||isWifiBusy()||portalRequested.load())return false;
   if(xSemaphoreTake(dataMutex,portMAX_DELAY)!=pdTRUE)return false;
   wifiList=WifiScanList{};
   wifiScanRequested.store(true);xSemaphoreGive(dataMutex);return true;
 }
-bool NetworkManagerDuender::copyWifiScan(WifiScanList& out){
+bool NetworkManagerKeystones::copyWifiScan(WifiScanList& out){
   if(!dataMutex||wifiScanBusy()||xSemaphoreTake(dataMutex,0)!=pdTRUE)return false;
   out=wifiList;xSemaphoreGive(dataMutex);return true;
 }
-void NetworkManagerDuender::runWifiScan(){
+void NetworkManagerKeystones::runWifiScan(){
   cancelPrinterScan();
   WifiScanList next{};
   int16_t n=WiFi.scanNetworks(false,false,false,150);
@@ -532,7 +532,7 @@ void NetworkManagerDuender::runWifiScan(){
   WiFi.scanDelete();
   if(xSemaphoreTake(dataMutex,portMAX_DELAY)==pdTRUE){wifiList=next;xSemaphoreGive(dataMutex);}
 }
-bool NetworkManagerDuender::requestWifiConnect(const String& ssid,const char* pass){
+bool NetworkManagerKeystones::requestWifiConnect(const String& ssid,const char* pass){
   if(!wifiTaskHandle||isWifiBusy()||portalRequested.load()||!ssid.length()||ssid.length()>32||!pass||strlen(pass)>64)return false;
   if(xSemaphoreTake(dataMutex,portMAX_DELAY)!=pdTRUE)return false;
   ssid.toCharArray(wifiJoinSSID,sizeof(wifiJoinSSID));
@@ -542,7 +542,7 @@ bool NetworkManagerDuender::requestWifiConnect(const String& ssid,const char* pa
   xSemaphoreGive(dataMutex);return true;
 }
 static void clearSecret(void* p,size_t n){volatile uint8_t* v=(volatile uint8_t*)p;while(n--)*v++=0;}
-void NetworkManagerDuender::runWifiConnect(){
+void NetworkManagerKeystones::runWifiConnect(){
   cancelPrinterScan();
   char ssid[33]{},pass[65]{};
   if(xSemaphoreTake(dataMutex,portMAX_DELAY)==pdTRUE){
